@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --footer:js=\"export default app;\" --outfile=api/index.js",
     "preview": "vite preview",
     "server": "node --import tsx server.ts",
     "server:dev": "tsx watch server.ts",

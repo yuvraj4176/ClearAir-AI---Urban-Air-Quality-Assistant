@@ -31,7 +31,6 @@
     "src",
     "server.ts",
     "server",
-    "api",
     "vite.config.ts"
   ]
 }
