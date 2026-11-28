@@ -131,7 +131,7 @@ describe('Tab Navigation Interactions', () => {
   });
 
   it('catches render errors in ModuleErrorBoundary and restores focus on Retry Module', async () => {
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
     const localeSpy = vi.spyOn(Date.prototype, 'toLocaleTimeString').mockImplementation(() => {
       throw new Error('Simulated telemetry render failure');
     });
