@@ -74,6 +74,24 @@ describe('dijkstraLowestExposure algorithm', () => {
       totalExposure: 4,
     });
   });
+
+  it('skips disconnected edge targets and prototype-key targets safely', () => {
+    const graphWithDanglingEdge: Record<string, PathEdge[]> = {
+      A: [
+        { to: 'MISSING_NODE', distanceKm: 1, exposureRate: 0.5 },
+        { to: '__proto__', distanceKm: 1, exposureRate: 0.5 },
+        { to: 'B', distanceKm: 2, exposureRate: 1.5 },
+      ],
+      B: [{ to: 'A', distanceKm: 2, exposureRate: 1.5 }],
+      C: [],
+    };
+    expect(dijkstraLowestExposure(graphWithDanglingEdge, 'A', 'B')).toEqual({
+      path: ['A', 'B'],
+      totalDistance: 2,
+      totalExposure: 3,
+    });
+    expect(dijkstraLowestExposure(graphWithDanglingEdge, 'A', 'C')).toBeNull();
+  });
 });
 
 describe('useExposureRouting hook', () => {

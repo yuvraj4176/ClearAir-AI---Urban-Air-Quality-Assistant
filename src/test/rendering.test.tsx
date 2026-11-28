@@ -5,7 +5,7 @@
 // Per TESTING_STANDARDS.md §3 (Tier 3)
 // ============================================================
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import App from '@/App';
 import { AppContextProvider } from '@/context/AppContext';
@@ -14,7 +14,11 @@ import { DailyRoutineOptimizer } from '@/components/Routine/DailyRoutineOptimize
 import { TransitPlanner } from '@/components/Transit/TransitPlanner';
 import { IAQCenter } from '@/components/IAQ/IAQCenter';
 import { CommunityHub } from '@/components/Community/CommunityHub';
+import { PledgeCard } from '@/components/Community/PledgeCard';
+import { Header } from '@/components/Navigation/Header';
+import { AlertBanner } from '@/components/shared/AlertBanner';
 import { Sparkline } from '@/components/shared/Sparkline';
+import { DEFAULT_PLEDGES } from '@/lib/constants';
 
 describe('App Root Layout Rendering', () => {
   it('renders App shell with header, main landmark, matching tabpanel, and footer', () => {
@@ -70,6 +74,62 @@ describe('Sparkline Component Rendering', () => {
     const srTwin = screen.getByText(/PM2.5 test: values ranging from/i);
     expect(srTwin).toBeInTheDocument();
     expect(srTwin).toHaveClass('sr-only');
+  });
+
+  it('renders fallback text when values array is empty', () => {
+    const { container } = render(<Sparkline values={[]} label="Empty series" />);
+    expect(screen.getByText('No telemetry data')).toBeInTheDocument();
+    expect(container.querySelector('svg')).toBeNull();
+  });
+});
+
+describe('AlertBanner & Header & PledgeCard Standalone Rendering', () => {
+  it('renders AlertBanner empty state with no alert cards', () => {
+    render(<AlertBanner alerts={[]} onDismiss={vi.fn()} />);
+    const banner = screen.getByRole('complementary', { name: /Active air quality alerts/i });
+    expect(banner).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Dismiss alert for/i })).not.toBeInTheDocument();
+  });
+
+  it('renders PledgeCard for both pledged and unpledged states', () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(
+      <PledgeCard
+        pledge={{ ...DEFAULT_PLEDGES[0], userPledged: true }}
+        onToggle={onToggle}
+        pledgedLabel="Pledged Active"
+        pledgeNowLabel="Take the Pledge"
+      />
+    );
+    expect(screen.getByText('Pledged Active')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(DEFAULT_PLEDGES[0].currentParticipants));
+    expect(screen.getByRole('button', { name: 'Cancel Pledge' })).toHaveAttribute('aria-pressed', 'true');
+
+    rerender(
+      <PledgeCard
+        pledge={{ ...DEFAULT_PLEDGES[0], userPledged: false }}
+        onToggle={onToggle}
+        pledgedLabel="Pledged Active"
+        pledgeNowLabel="Take the Pledge"
+      />
+    );
+    expect(screen.queryByText('Pledged Active')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Take the Pledge' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('renders Header standalone with brand, zone AQI badge, selectors, and 5 navigation tabs', () => {
+    render(
+      <AppContextProvider>
+        <Header />
+      </AppContextProvider>
+    );
+    expect(screen.getByRole('banner', { name: /CleanAir AI application header/i })).toBeInTheDocument();
+    expect(screen.getByText('CleanAir AI')).toBeInTheDocument();
+    expect(screen.getByText('LIVE')).toBeInTheDocument();
+    expect(screen.getByText(/AQI 218/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Select Language/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Accessibility Mode/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
   });
 });
 

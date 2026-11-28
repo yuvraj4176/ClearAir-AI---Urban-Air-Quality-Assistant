@@ -107,11 +107,23 @@ describe('storageService', () => {
 
     expect(() => storageService.saveZones(DEFAULT_ZONES)).not.toThrow();
     expect(() => storageService.saveSelectedZoneId('Z-CENTRAL')).not.toThrow();
+    expect(() => storageService.saveActivePersona(DEFAULT_PERSONAS[0])).not.toThrow();
     expect(() => storageService.saveRoutinePlan(SAMPLE_ROUTINE)).not.toThrow();
+    expect(() => storageService.saveLanguage(Language.Arabic)).not.toThrow();
+    expect(() => storageService.saveAccessibilityMode(AccessibilityMode.ReducedMotion)).not.toThrow();
+    expect(() => storageService.saveRooms(DEFAULT_ROOMS)).not.toThrow();
+    expect(() => storageService.savePledges(DEFAULT_PLEDGES)).not.toThrow();
     expect(() => storageService.removeRoutinePlan()).not.toThrow();
   });
 
-  it('rejects prototype-pollution keys and out-of-range element fields', () => {
+  it('rejects empty arrays, invalid nested fields, and prototype-pollution keys', () => {
+    localStorage.setItem('cleanair_zones_v1', '[]');
+    localStorage.setItem('cleanair_iaq_rooms_v1', '[]');
+    localStorage.setItem('cleanair_community_pledges_v1', '[]');
+    expect(storageService.getZones()).toEqual(DEFAULT_ZONES);
+    expect(storageService.getRooms()).toEqual(DEFAULT_ROOMS);
+    expect(storageService.getPledges()).toEqual(DEFAULT_PLEDGES);
+
     localStorage.setItem('cleanair_zones_v1', '{"__proto__":{"polluted":true}}');
     localStorage.setItem('cleanair_active_persona_v1', '{"constructor":{"polluted":true},"id":"p1","name":"n"}');
     localStorage.setItem(
@@ -132,5 +144,67 @@ describe('storageService', () => {
     expect(storageService.getRoutinePlan()).toBeNull();
     expect(storageService.getPledges()).toEqual(DEFAULT_PLEDGES);
     expect(storageService.getRooms()).toEqual(DEFAULT_ROOMS);
+  });
+
+  it('rejects invalid routine plan windows, duplicate schedule hours, and invalid zone metrics', () => {
+    // startHour > endHour in optimalOutdoorWindow
+    localStorage.setItem(
+      'cleanair_routine_plan_v1',
+      JSON.stringify({
+        ...SAMPLE_ROUTINE,
+        optimalOutdoorWindow: { startHour: 18, endHour: 10, rationale: 'Inverted' },
+      })
+    );
+    expect(storageService.getRoutinePlan()).toBeNull();
+
+    // non-object optimalOutdoorWindow
+    localStorage.setItem(
+      'cleanair_routine_plan_v1',
+      JSON.stringify({ ...SAMPLE_ROUTINE, optimalOutdoorWindow: 'bad' })
+    );
+    expect(storageService.getRoutinePlan()).toBeNull();
+
+    // duplicate hour in hourlySchedule
+    localStorage.setItem(
+      'cleanair_routine_plan_v1',
+      JSON.stringify({
+        ...SAMPLE_ROUTINE,
+        hourlySchedule: [
+          {
+            hour: 8,
+            timeLabel: '08:00',
+            activity: 'Walk',
+            recommendation: 'safe-outdoor',
+            predictedAQI: 40,
+            inversionLikelihood: 'low',
+            healthImpactNotes: 'Clear air',
+          },
+          {
+            hour: 8,
+            timeLabel: '08:30',
+            activity: 'Run',
+            recommendation: 'safe-outdoor',
+            predictedAQI: 40,
+            inversionLikelihood: 'low',
+            healthImpactNotes: 'Clear air',
+          },
+        ],
+      })
+    );
+    expect(storageService.getRoutinePlan()).toBeNull();
+
+    // invalid zone history & out-of-range temperature
+    localStorage.setItem(
+      'cleanair_zones_v1',
+      JSON.stringify([{ ...DEFAULT_ZONES[0], temperatureC: 120 }])
+    );
+    expect(storageService.getZones()).toEqual(DEFAULT_ZONES);
+
+    // invalid persona preferredStartHour > preferredEndHour
+    localStorage.setItem(
+      'cleanair_active_persona_v1',
+      JSON.stringify({ ...DEFAULT_PERSONAS[0], preferredStartHour: 20, preferredEndHour: 6 })
+    );
+    expect(storageService.getActivePersona()).toEqual(DEFAULT_PERSONAS[0]);
   });
 });

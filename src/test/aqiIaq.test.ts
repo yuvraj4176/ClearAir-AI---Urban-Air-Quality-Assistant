@@ -66,11 +66,17 @@ describe('estimatePurificationTime', () => {
     expect(time90).toBeGreaterThan(time50);
   });
 
-  it('throws RangeError on non-positive volume or CADR', () => {
+  it('clamps purification time to a minimum of 1 minute for oversized CADR', () => {
+    expect(estimatePurificationTime(10, 5000, 0.1)).toBe(1);
+  });
+
+  it('throws RangeError on non-positive or non-finite volume or CADR', () => {
     expect(() => estimatePurificationTime(0, 200)).toThrow(RangeError);
     expect(() => estimatePurificationTime(-10, 200)).toThrow(RangeError);
     expect(() => estimatePurificationTime(50, 0)).toThrow(RangeError);
     expect(() => estimatePurificationTime(50, -50)).toThrow(RangeError);
+    expect(() => estimatePurificationTime(Infinity, 200)).toThrow(RangeError);
+    expect(() => estimatePurificationTime(50, NaN)).toThrow(RangeError);
   });
 
   it('throws RangeError if efficiency is outside (0, 1)', () => {

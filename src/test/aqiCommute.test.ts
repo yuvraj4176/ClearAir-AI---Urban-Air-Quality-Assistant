@@ -80,14 +80,29 @@ describe('calculateCommuteMetrics across all transit modes', () => {
     expect(result.healthRiskRating).toBe('low');
   });
 
-  it('assigns low and moderate health risk ratings at intermediate doses', () => {
-    // 10 km DieselBus at AQI 150 -> pm25 = 75, duration = 10/18 h, breathing = 0.6, protection = 0.5 -> dose = 12.5 ('low')
+  it('assigns severe, moderate, low, and minimal health risk ratings across dose thresholds', () => {
+    // dose > 60 ('severe'): 5 km Walking at AQI 300 -> pm25 = 150, 1h * 1.2 = 180
+    const severeWalk = calculateCommuteMetrics(5, TransitMode.Walking, 300);
+    expect(severeWalk.healthRiskRating).toBe('severe');
+    expect(severeWalk.isRecommended).toBe(false);
+
+    // 3 km Walking at AQI 50 -> exact 3 km boundary is recommended
+    const maxWalk = calculateCommuteMetrics(3, TransitMode.Walking, 50);
+    expect(maxWalk.isRecommended).toBe(true);
+
+    // 10 km Cycling at AQI 50 -> dose = 36.7 > 30 ('moderate')
+    const moderateRisk = calculateCommuteMetrics(10, TransitMode.Cycling, 50);
+    expect(moderateRisk.healthRiskRating).toBe('moderate');
+    expect(moderateRisk.isRecommended).toBe(true);
+
+    // 10 km DieselBus at AQI 150 -> dose = 12.5 > 10 ('low')
     const lowRisk = calculateCommuteMetrics(10, TransitMode.DieselBus, 150);
     expect(lowRisk.healthRiskRating).toBe('low');
 
-    // 10 km Cycling at AQI 50 -> pm25 = 25, duration = 10/15 h, breathing = 2.2, protection = 0 -> dose = 36.7 ('moderate')
-    const moderateRisk = calculateCommuteMetrics(10, TransitMode.Cycling, 50);
-    expect(moderateRisk.healthRiskRating).toBe('moderate');
+    // 10 km Metro at AQI 100 -> pm25 = 50, duration = 10/35 h, breathing = 0.6, protection = 0.75 -> dose = 2.1 ('minimal')
+    const minimalMetro = calculateCommuteMetrics(10, TransitMode.Metro, 100);
+    expect(minimalMetro.healthRiskRating).toBe('minimal');
+    expect(minimalMetro.isRecommended).toBe(false);
   });
 
   it('evaluates EV with HEPA cabin filtration', () => {
@@ -133,10 +148,27 @@ describe('evaluateInversionRisk', () => {
     expect(risk.rationale).toContain('Normal vertical adiabatic');
   });
 
+  it('treats exact lapseRate === 2.0 with low wind as moderate (not severe) and lapseRate === 0 as none', () => {
+    const boundaryLapse = evaluateInversionRisk(10, 12, 3);
+    expect(boundaryLapse.isInversion).toBe(true);
+    expect(boundaryLapse.severity).toBe('moderate');
+
+    const zeroLapse = evaluateInversionRisk(10, 10, 3);
+    expect(zeroLapse.isInversion).toBe(false);
+    expect(zeroLapse.severity).toBe('none');
+
+    const windyInversion = evaluateInversionRisk(8, 12, 12);
+    expect(windyInversion.isInversion).toBe(false);
+    expect(windyInversion.severity).toBe('none');
+  });
+
   it('throws RangeError for non-finite temperature or wind speed', () => {
     expect(() => evaluateInversionRisk(NaN, 12, 5)).toThrow(RangeError);
     expect(() => evaluateInversionRisk(10, NaN, 5)).toThrow(RangeError);
     expect(() => evaluateInversionRisk(10, 12, NaN)).toThrow(RangeError);
+    expect(() => evaluateInversionRisk(Infinity, 12, 5)).toThrow(RangeError);
+    expect(() => evaluateInversionRisk(10, -Infinity, 5)).toThrow(RangeError);
+    expect(() => evaluateInversionRisk(10, 12, Infinity)).toThrow(RangeError);
   });
 });
 

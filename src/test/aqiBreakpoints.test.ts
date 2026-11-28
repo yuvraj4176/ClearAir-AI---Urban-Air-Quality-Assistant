@@ -63,35 +63,46 @@ describe('calculateAQICategory', () => {
 
 describe('getAQIColor', () => {
   it('returns emerald-500 for AQI <= 50', () => {
+    expect(getAQIColor(0)).toBe('#10b981');
     expect(getAQIColor(25)).toBe('#10b981');
     expect(getAQIColor(50)).toBe('#10b981');
   });
 
   it('returns amber-500 for AQI <= 100', () => {
+    expect(getAQIColor(51)).toBe('#f59e0b');
     expect(getAQIColor(75)).toBe('#f59e0b');
     expect(getAQIColor(100)).toBe('#f59e0b');
   });
 
   it('returns orange-500 for AQI <= 150', () => {
+    expect(getAQIColor(101)).toBe('#f97316');
     expect(getAQIColor(125)).toBe('#f97316');
+    expect(getAQIColor(150)).toBe('#f97316');
   });
 
   it('returns red-500 for AQI <= 200', () => {
+    expect(getAQIColor(151)).toBe('#ef4444');
     expect(getAQIColor(175)).toBe('#ef4444');
+    expect(getAQIColor(200)).toBe('#ef4444');
   });
 
   it('returns purple-500 for AQI <= 300', () => {
+    expect(getAQIColor(201)).toBe('#a855f7');
     expect(getAQIColor(250)).toBe('#a855f7');
+    expect(getAQIColor(300)).toBe('#a855f7');
   });
 
   it('returns high-contrast rose-400 for AQI > 300', () => {
+    expect(getAQIColor(301)).toBe('#fb7185');
     expect(getAQIColor(400)).toBe('#fb7185');
   });
 
   it('throws RangeError on negative or non-finite AQI', () => {
     expect(() => getAQIColor(-1)).toThrow(RangeError);
+    expect(() => getAQIColor(-50)).toThrow(RangeError);
     expect(() => getAQIColor(NaN)).toThrow(RangeError);
     expect(() => getAQIColor(Infinity)).toThrow(RangeError);
+    expect(() => getAQIColor(-Infinity)).toThrow(RangeError);
   });
 });
 
