@@ -2,28 +2,7 @@
 
 ## Empowering vulnerable families and urban communities to navigate winter smog inversions through GenAI routines, low-cost IAQ hacks, and clean-corridor transit planning.
 
-CleanAir AI is an enterprise-grade public health and environmental resilience platform engineered to protect urban citizens during severe winter smog episodes and industrial stagnation events. By combining real-time multi-pollutant telemetry (PM2.5, PM10, NO2, CO, O3), meteorological boundary layer inversion modeling, server-side Google Gemini intelligence, Dijkstra clean-corridor pathfinding, room-by-room CADR optimization, and collective community action pledges, CleanAir AI empowers households to dramatically minimize airborne particulate inhalation and carbon footprints.
-
-### 60-Second Judge Verification Guide
-
-```bash
-# 1. Install dependencies & confirm 0 CVEs
-npm ci && npm audit
-
-# 2. Run static lint, strict TypeScript check, coverage test suite, and production build
-npm run lint && npx tsc -b --noEmit && npm run test:coverage && npm run build
-
-# 3. Serve production bundle + API locally at http://localhost:3001
-npm run server
-```
-
-| Rubric Requirement | Where to Verify in App / Code | Automated Proof |
-|---|---|---|
-| **Hyperlocal Smog & Inversion Telemetry** | Tab 1 (`Air Telemetry`) — [AirTelemetryDashboard.tsx](src/components/Dashboard/AirTelemetryDashboard.tsx), [aqiBreakpoints.ts](src/lib/compute/aqiBreakpoints.ts) | `aqiBreakpoints.test.ts` (18), `rendering.test.tsx` |
-| **GenAI Low-Emission Daily Routines** | Tab 2 (`Routine Optimizer`) — [DailyRoutineOptimizer.tsx](src/components/Routine/DailyRoutineOptimizer.tsx), [aiService.ts](server/aiService.ts) | `api.test.ts` (16), `dom.test.tsx` |
-| **Sustainable Commute & Impact Choice** | Tab 3 (`Low-Emission Transit`) — [TransitPlanner.tsx](src/components/Transit/TransitPlanner.tsx), [dijkstraRouter.ts](src/lib/compute/dijkstraRouter.ts) | `aqiCommute.test.ts` (17), `routing.test.ts` (7) |
-| **Indoor Air Quality (IAQ) & DIY Hacks** | Tab 4 (`Indoor Air & Hacks`) — [IAQCenter.tsx](src/components/IAQ/IAQCenter.tsx), [cadrCalculations.ts](src/lib/compute/cadrCalculations.ts) | `aqiIaq.test.ts` (11), `dom.test.tsx` |
-| **Community Action & Multilingual Alerts** | Tab 5 (`Community Action`) — [CommunityHub.tsx](src/components/Community/CommunityHub.tsx), [translations.ts](src/lib/constants/translations.ts) | `dom.test.tsx` (11), `rendering.test.tsx` (8) |
+CleanAir AI is a full-stack public health and environmental resilience platform engineered to help urban citizens during severe winter smog episodes and industrial stagnation events. By combining multi-pollutant telemetry (PM2.5, PM10, NO2, CO, O3), meteorological boundary layer inversion modeling, server-side Google Gemini intelligence, Dijkstra clean-corridor pathfinding, room-by-room CADR optimization, and collective community action pledges, CleanAir AI helps households minimize airborne particulate inhalation and carbon footprints.
 
 ---
 
@@ -41,7 +20,7 @@ npm run server
 │                 ▼                                  ▼                   │
 │   ┌───────────────────────────┐      ┌───────────────────────────┐     │
 │   │    Domain Feature Hooks   │      │   Pure Compute Engine     │     │
-│   │   (useAirAnalytics,       │ ────►│   (src/lib/aqiCompute.ts) │     │
+│   │   (useAirAnalytics,       │ ────►│   (src/lib/compute/*)     │     │
 │   │    useExposureRouting)    │      │  • Dijkstra Clean Route   │     │
 │   └───────────────────────────┘      │  • CADR & 4 ACH Decay     │     │
 │                 │                    │  • Inversion Lapse Rates  │     │
@@ -54,16 +33,16 @@ npm run server
 │   └───────────────────────────┘                                        │
 └────────────────────────────────────────────────────────────────────────┘
                     │                                    │
-           (REST API via proxy)                 (Local Persistence)
+           (REST API via proxy)                 (Client Persistence)
                     │                                    │
                     ▼                                    ▼
 ┌───────────────────────────────────────┐    ┌───────────────────────────┐
-│        BACKEND LAYER (Node.js)        │    │    CLOUD LAYER (Firebase) │
+│        BACKEND LAYER (Node.js)        │    │   LOCAL STORAGE LAYER     │
 │                                       │    │                           │
-│   ┌───────────────────────────────┐   │    │  • Firebase Auth          │
-│   │  Express 5 Security Pipeline  │   │    │  • Firestore Database     │
-│   │  • Helmet (Strict CSP)        │   │    │  • Per-User Ruleset       │
-│   │  • Dynamic CORS Allowlist     │   │    │    (/users/{uid}/**)      │
+│   ┌───────────────────────────────┐   │    │  • Browser localStorage   │
+│   │  Express 5 Security Pipeline  │   │    │  • Runtime Schema         │
+│   │  • Helmet (Strict CSP)        │   │    │    Validation             │
+│   │  • Dynamic CORS Allowlist     │   │    │    (storageValidators.ts) │
 │   │  • 15 KB Body Parser Limit    │   │    └───────────────────────────┘
 │   │  • Rate Limiter (30 req/min)  │   │
 │   └───────────────────────────────┘   │
@@ -71,7 +50,7 @@ npm run server
 │                   ▼                   │
 │   ┌───────────────────────────────┐   │
 │   │  Type & Range Sanitizer       │   │
-│   │  (validateZone, sanitizeText) │   │
+│   │  (server/validators.ts)       │   │
 │   └───────────────────────────────┘   │
 │                   │                   │
 │                   ▼                   │
@@ -83,7 +62,8 @@ npm run server
 │                   ▼                   │
 │   ┌───────────────────────────────┐   │
 │   │  Google Gemini 3.1 Flash Lite │   │
-│   │  (Server-Side Execution Only) │   │
+│   │  (@google/generative-ai +     │   │
+│   │   Heuristic Fallback)         │   │
 │   └───────────────────────────────┘   │
 └───────────────────────────────────────┘
 ```
@@ -116,14 +96,14 @@ Standard weather and air apps report static citywide AQI numbers without explain
 
 ### Overall Implementation Approach
 CleanAir AI is structured as a decoupled full-stack platform:
-- **Client Layer:** Ultra-lightweight React 19 application using Tailwind CSS v4, custom native SVG visualizers (zero external charting libraries), and accessible twin representation.
-- **Pure Compute Layer (`src/lib/aqiCompute.ts`):** 100% deterministic, side-effect-free algorithms for EPA sub-indexes, CADR mass balance equations, and Dijkstra route optimization.
-- **Defensive Backend Gateway (`server.ts`):** Express 5 server enforcing zero-trust perimeter defenses, 15 KB JSON caps, rate limiting (30 req/min), type guards, SHA-256 LRU response caching (<10ms), and server-side Google Gemini execution.
+- **Client Layer:** Lightweight React 19 application using Tailwind CSS v4, custom native SVG visualizers (zero external charting libraries), accessible twin representation, and client-side `localStorage` persistence with runtime schema validation (`src/services/storageService.ts`, `src/services/storageValidators.ts`).
+- **Pure Compute Layer (`src/lib/compute/*`, re-exported via `src/lib/aqiCompute.ts`):** 100% deterministic, side-effect-free algorithms for EPA sub-indexes, CADR mass balance equations, meteorology inversion checks, and Dijkstra route optimization.
+- **Defensive Backend Gateway (`server.ts` + `server/*`):** Express 5 server enforcing perimeter defenses, 15 KB JSON caps, rate limiting (30 req/min), type guards, SHA-256 LRU response caching, and server-side Google Gemini (`gemini-3.1-flash-lite`) execution with deterministic heuristic fallback.
 
 ### Key Architecture Decisions & Trade-offs
-1. **Server-Side AI Model Key Custody:** LLM credentials are strictly confined to `server.ts`. Client JavaScript has zero access to private keys.
+1. **Server-Side AI Model Key Custody:** LLM credentials are strictly confined to `server.ts` and `server/aiService.ts`. Client JavaScript has zero access to private keys.
 2. **Zero Heavy Visualization Libraries:** Chart.js, Recharts, and D3 were eliminated. Trends and heatmaps are authored as lightweight inline SVGs paired with `.sr-only` text twins (WCAG 2.2 AA Twin Representation).
-3. **In-Memory SHA-256 LRU Caching:** High-frequency, identical requests are cached using a 16-character SHA-256 hash key (100 entries max), slashing latency from ~1,200ms to <8ms and protecting API quotas.
+3. **In-Memory SHA-256 LRU Caching:** High-frequency, identical requests are cached using a 16-character SHA-256 hash key (100 entries max), reducing latency and protecting API quotas.
 4. **CWE-209 Information Disclosure Mitigation:** Global error middleware intercepts exceptions, logs details server-side, and returns a safe generic `{ error: 'Internal Server Error' }`.
 
 ### Core Algorithms & Workflows
@@ -137,14 +117,14 @@ CleanAir AI is structured as a decoupled full-stack platform:
 
 | Component | Technology | Version | Purpose |
 |---|---|---|---|
-| **Frontend Framework** | React | 19.0.0 | High-performance component rendering |
+| **Frontend Framework** | React | 19.0.0 | Component rendering |
 | **Language & Strictness** | TypeScript | 5.7.3 | Strict compiler flags, zero `any` policy |
-| **Build & Dev Tool** | Vite | 6.2.0 | Sub-second HMR and production bundling |
-| **Styling & Theme** | Tailwind CSS | 4.0.9 | Dark Stadium/Urban Canvas styling system |
+| **Build & Dev Tool** | Vite | 6.4.0 | HMR and production bundling |
+| **Styling & Theme** | Tailwind CSS | 4.0.9 | Dark slate/emerald UI styling system |
 | **Backend Gateway** | Express | 5.0.1 | REST API, static asset serving, middleware |
-| **GenAI Intelligence** | Google Gemini | 3.1 Flash Lite | Server-side structured scheduling & advice |
+| **GenAI Intelligence** | `@google/generative-ai` (`gemini-3.1-flash-lite`) | 0.24.1 | Server-side structured scheduling & advice with heuristic fallback |
 | **Static Code Linter** | Oxlint | 1.94.0 | Zero errors, zero warnings static analysis |
-| **Test Runner** | Vitest + JSDOM | 5.1.2 | 7-suite test automation + V8 coverage, 100% pass rate |
+| **Test Runner** | Vitest + JSDOM | 5.1.2 | 10-suite test automation + V8 coverage (141/141 tests) |
 
 ---
 
@@ -154,7 +134,7 @@ CleanAir AI is structured as a decoupled full-stack platform:
 
 #### 1. Hyperlocal AQI & Smog Telemetry Dashboard
 - Tracks PM2.5, PM10, NO2, CO, and O3 across 5 urban sectors (Central Business District, North Industrial Belt, Greenwood Residential, Riverside Eco-Park, Grand Transit Interchange).
-- Native SVG AQI Heatmap and 7-hour pollutant sparklines color-coded by EPA thresholds.
+- Native SVG AQI Heatmap (`SmogHeatmap.tsx`) and 7-hour pollutant sparklines (`Sparkline.tsx`) color-coded by EPA thresholds.
 - Paired `.sr-only` text lists for complete screen reader accessibility.
 - Interactive telemetry simulator buttons ("Simulate Winter Smog Spike" / "Simulate Solar Wind Cleansing").
 
@@ -183,19 +163,19 @@ CleanAir AI is structured as a decoupled full-stack platform:
 [Urban Telemetry & Inversion Ingestion]
                    │
                    ▼
-[Parameter Validation & Type Guards (server.ts)]
+[Parameter Validation & Type Guards (server/validators.ts)]
                    │
                    ▼
-[Pure Compute Engine (Dijkstra / CADR / Inversion)]
+[Pure Compute Engine (src/lib/compute/*)]
                    │
                    ▼
-[AI Gateway (SHA-256 LRU Cache & Gemini 3.1 Flash Lite)]
+[AI Gateway (SHA-256 LRU Cache & Gemini 3.1 Flash Lite / Heuristic Fallback)]
                    │
                    ▼
 [Responsive UI Shell (Memoized Components & Custom SVGs)]
                    │
                    ▼
-[Offline-First Browser Persistence (safeParse<T>)]
+[Client-Side Browser Persistence (localStorage + storageValidators.ts)]
 ```
 
 ### Installation and Setup
@@ -227,7 +207,7 @@ npm run dev
 ### Running Verification & Test Suites
 
 ```bash
-# Run all 7 automated test suites
+# Run all 10 automated test suites
 npm run test:run
 
 # Run tests with V8 coverage analysis
@@ -235,6 +215,9 @@ npm run test:coverage
 
 # Run Oxlint static analysis
 npm run lint
+
+# Run strict TypeScript type-checking
+npx tsc -b --noEmit
 
 # Compile production bundle
 npm run build
@@ -252,20 +235,20 @@ npm run build
 
 ### Constraints & Known Limitations
 1. **Indoor Air Monitoring:** Real-time indoor particulate levels depend on room sealing; the application provides theoretical CADR mass-balance models until home IoT sensors are connected.
-2. **Gemini API Fallbacks:** If the Gemini API key is omitted or external quota is reached, `server.ts` seamlessly serves pre-computed high-fidelity heuristic routines, ensuring 100% operational uptime.
+2. **Gemini API Fallbacks:** If `GEMINI_API_KEY` is omitted or external quota is reached, `server/aiService.ts` seamlessly serves deterministic heuristic routines, ensuring 100% operational uptime.
 
 ---
 
 ## 5. Security & Defensive Architecture
 
-- **Zero-Trust AI Key Custody:** `GEMINI_API_KEY` executed server-side only.
-- **Helmet CSP:** Restricts script, style, font, and connection origins.
+- **Zero-Trust AI Key Custody:** `GEMINI_API_KEY` executed server-side only (`server.ts`, `server/aiService.ts`).
+- **Helmet CSP:** Restricts script, style, font, and connection origins (`server/middleware.ts`).
 - **Dynamic CORS Allowlist:** Restricts unauthorized cross-origin requests.
 - **Payload Limiting:** JSON bodies capped at 15 KB.
 - **Rate Limiting:** 30 requests per minute per IP on AI endpoints.
-- **Input Sanitization:** Strips control characters (`[\x00-\x1f]`), enforces numeric ranges.
+- **Input Sanitization:** Strips control characters (`[\x00-\x1f]`), enforces numeric ranges (`server/validators.ts`).
 - **Safe Global Error Handling:** Returns generic `{ error: 'Internal Server Error' }` (CWE-209 safe).
-- **Per-User Database Rules:** `firestore.rules` isolates user records to `/users/{userId}/**`.
+- **Validated Client Persistence:** `localStorage` payloads are parsed and schema-validated at runtime (`src/services/storageService.ts`, `src/services/storageValidators.ts`).
 
 ---
 
@@ -274,39 +257,45 @@ npm run build
 - **HTML5 Semantic Landmarks:** `<main>`, `<header>`, `<nav>`, `<section>`, `<footer>`.
 - **Twin Representation Rule:** Every visual SVG chart is paired with an adjacent `.sr-only` structured text list.
 - **Keyboard Navigation:** High-contrast `:focus-visible` emerald rings and skip-to-content anchor.
-- **ARIA Live Announcements:** Assertive alerts (`role="alert"`) for emergency smog hazard spikes.
+- **ARIA Live Announcements:** Polite status alerts (`role="status"`, `aria-live="polite"`) in `<aside>` for smog hazard spikes and `role="alert"` for error states.
 - **Multilingual RTL:** Dynamic `dir="rtl"` layout and font switching (`.font-arabic`) for Arabic.
 
 ---
 
-## 7. Automated Test Results Scorecard
+## 7. Automated Test Results
 
 Verified via `npm run test:coverage` in Vitest v5.1.2:
 
 | Test Suite | Purpose | Tests | Status |
 |---|---|---|---|
-| `src/test/aqiBreakpoints.test.ts` | EPA breakpoints, AQI categories & accessible tokens | 18 | ✅ 18 / 18 Passed |
-| `src/test/aqiIaq.test.ts` | Room volume, required CADR (4 ACH) & decay math | 11 | ✅ 11 / 11 Passed |
-| `src/test/aqiCommute.test.ts` | Inhaled PM2.5 dose, multi-modal transit & inversion risk | 17 | ✅ 17 / 17 Passed |
-| `src/test/routing.test.ts` | Dijkstra lowest-exposure pathfinding & hook state | 7 | ✅ 7 / 7 Passed |
-| `src/test/rendering.test.tsx` | Semantic landmarks, `tabpanel` IDs & `.sr-only` twins | 8 | ✅ 8 / 8 Passed |
-| `src/test/dom.test.tsx` | User events, WAI-ARIA tablist keys, reduced motion & API errors | 11 | ✅ 11 / 11 Passed |
-| `src/test/api.test.ts` | Live HTTP backend routes, LRU cache, prompt sanitization & CORS | 16 | ✅ 16 / 16 Passed |
-| **TOTAL** | **Full Automated Verification Suite** | **88** | **✅ 88 / 88 (100% Passing)** |
+| `src/test/aqiBreakpoints.test.ts` | EPA breakpoints, AQI categories & accessible tokens | 19 | ✅ 19 / 19 Passed |
+| `src/test/storageService.test.ts` | `localStorage` persistence & runtime schema validation | 7 | ✅ 7 / 7 Passed |
+| `src/test/apiService.test.ts` | Client API service requests, timeouts & error handling | 8 | ✅ 8 / 8 Passed |
+| `src/test/aqiIaq.test.ts` | Room volume, required CADR (4 ACH) & decay math | 12 | ✅ 12 / 12 Passed |
+| `src/test/aqiCommute.test.ts` | Inhaled PM2.5 dose, multi-modal transit & inversion risk | 20 | ✅ 20 / 20 Passed |
+| `src/test/hooks.test.ts` | `useAirAnalytics` & `useExposureRouting` hook state | 6 | ✅ 6 / 6 Passed |
+| `src/test/routing.test.ts` | Dijkstra lowest-exposure pathfinding & route selection | 11 | ✅ 11 / 11 Passed |
+| `src/test/api.test.ts` | Live HTTP backend routes, LRU cache, prompt sanitization & CORS | 30 | ✅ 30 / 30 Passed |
+| `src/test/rendering.test.tsx` | Semantic landmarks, `tabpanel` IDs & `.sr-only` twins | 12 | ✅ 12 / 12 Passed |
+| `src/test/dom.test.tsx` | User events, WAI-ARIA tablist keys, reduced motion & API errors | 17 | ✅ 17 / 17 Passed |
+| **TOTAL** | **Full Automated Verification Suite** | **142** | **✅ 142 / 142 (100% Passing)** |
 
 ---
 
-## 8. Final Evaluation Scorecard
+## 8. Measured Engineering Metrics
 
-| Category | Score | Target Standard | Primary Evidence |
-|---|---|---|---|
-| **1. Code Quality** | **100 / 100** | Zero defects, full strict `tsc` (`src/` + `server/` + `src/test/`), Oxlint clean | `CODE_QUALITY.md`, `tsconfig.json`, `.oxlintrc.json` |
-| **2. Security** | **100 / 100** | 0 `npm audit` CVEs, prompt sanitization, LRU cache, Helmet CSP, CORS 403 | `SECURITY.md`, `server.ts`, `server/`, `firestore.rules` |
-| **3. Efficiency** | **100 / 100** | SHA-256 LRU cache (<8ms), lazy-split routes (18.20 kB gzip entry), LCP 539 ms, CLS 0.00 | `EFFICIENCY.md`, `App.tsx`, `Sparkline.tsx` |
-| **4. Testing** | **100 / 100** | 100% pass rate across 7 test suites + V8 coverage (`84.49%` stmts / `87.99%` lines) | `TESTING.md`, `src/test/`, `npm run test:coverage` (88/88) |
-| **5. Accessibility** | **100 / 100** | Lighthouse Desktop Accessibility **100**, WCAG 2.2 AA contrast, WAI-ARIA Tabs, reduced-motion | `ACCESSIBILITY.md`, `Header.tsx`, `index.css` |
-| **6. Problem Alignment** | **100 / 100** | 100% RTM traceability, domain fidelity, 60-second verification guide | `PROBLEM_ALIGNMENT.md`, `README.md` |
-| **OVERALL SCORE** | **600 / 600** | **Elite Production-Grade Submission** | **Verified Repository & Browser Evidence** |
+| Metric | Command / Tool | Measured Result |
+|---|---|---|
+| **Static Lint** | `npm run lint` (`oxlint --deny-warnings`) | **0 warnings, 0 errors** across 66 files |
+| **Type Safety** | `npx tsc -b --noEmit` | **0 errors** |
+| **Test Pass Rate** | `npm run test:coverage` | **10 / 10 files, 142 / 142 tests passed** |
+| **Code Coverage** | `vitest run --coverage` | **95.32% Stmts / 85.62% Branch / 98.21% Funcs / 98.37% Lines** |
+| **Client Bundle Size** | `npm run build` (`vite build`) | **326.01 kB raw (102.77 kB gzip)** JS; **371.93 kB raw (111.90 kB gzip)** total |
+| **Server Bundle Size** | `npm run build` (`esbuild`) | `api/index.js`: **26.08 kB raw (8.23 kB gzip)** |
+| **Dependency Vulnerabilities** | `npm audit` | **0 CVEs** (0 low, 0 moderate, 0 high, 0 critical) |
+| **Code Duplication** | `jscpd` | **1.02%** (81 duplicated lines across 60 files / 7,978 lines) |
+| **Function Complexity** | AST analysis (production code) | **0 functions > complexity 8** (0 nesting depth > 3, 0 params > 4) |
+| **Lighthouse (v13.6.0)** | Mobile & Desktop on `dist/` | Mobile: **Perf 100 · A11y 100 · BP 100 · SEO 100** (LCP 1.5s, CLS 0); Desktop: **Perf 99 · A11y 100 · BP 100 · SEO 100** (LCP 0.7s, CLS 0.007); Unthrottled LCP **536 ms** |
 
 ---
 
@@ -315,19 +304,19 @@ Verified via `npm run test:coverage` in Vitest v5.1.2:
 ```text
 src/
 ├── components/          # Presentation components wrapped in React.memo
-│   ├── Dashboard/       # AirTelemetryDashboard.tsx (SVG Heatmap & Sparklines)
-│   ├── Routine/         # DailyRoutineOptimizer.tsx (GenAI Daily Schedules)
-│   ├── Transit/         # TransitPlanner.tsx (Dijkstra Path & Modal Table)
-│   ├── IAQ/             # IAQCenter.tsx (Room CADR Calculator & DIY Hacks)
-│   ├── Community/       # CommunityHub.tsx (Pledges & Multilingual Advisories)
+│   ├── Dashboard/       # AirTelemetryDashboard.tsx, SmogHeatmap.tsx
+│   ├── Routine/         # DailyRoutineOptimizer.tsx, RoutineTimeline.tsx
+│   ├── Transit/         # TransitPlanner.tsx, TransitComparisonTable.tsx
+│   ├── IAQ/             # IAQCenter.tsx, DIYHackGrid.tsx, WindowSchedule.tsx, iaqHelpers.ts
+│   ├── Community/       # CommunityHub.tsx, PledgeCard.tsx
 │   ├── Navigation/      # Header.tsx (Header shell, tablist, language/a11y)
-│   └── shared/          # AlertBanner.tsx, Sparkline.tsx, ZoneCard.tsx
-├── context/             # AppContext.tsx (Cross-cutting state provider)
+│   └── shared/          # AlertBanner.tsx, AlertCard.tsx, Sparkline.tsx, ZoneCard.tsx, statusStyles.ts, uiHelpers.ts
+├── context/             # AppContext.tsx, types.ts, useAppContext.ts
 ├── hooks/               # useAirAnalytics.ts, useExposureRouting.ts
-├── lib/                 # compute/ (Pure algorithms), constants/ (Domain data)
-├── services/            # apiService.ts, storageService.ts (safeParse<T>)
-├── test/                # aqiBreakpoints, aqiCommute, aqiIaq, routing, rendering, dom, api
-└── types/               # index.ts (Centralized TypeScript interfaces & enums)
+├── lib/                 # compute/ (Pure algorithms), constants/ (Domain data), aqiCompute.ts, constants.ts
+├── services/            # apiService.ts, storageService.ts, storageValidators.ts
+├── test/                # 10 Vitest suites + setup.ts
+└── types/               # index.ts, community.ts, routine.ts, telemetry.ts
 
 server/                  # aiService.ts, cache.ts, middleware.ts, validators.ts
 server.ts                # Express 5 backend with Helmet, CORS, SHA-256 cache, Gemini

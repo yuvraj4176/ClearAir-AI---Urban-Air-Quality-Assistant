@@ -1,11 +1,11 @@
 # Architecture Decision Records (ADRs) - CleanAir AI
 
 ## ADR 001: Modern Web Stack & Decoupled Architecture
-- **Context**: Need a responsive, verifiable, accessible application scoring 100 on Security, Efficiency, Testing, Accessibility, and Problem Statement Alignment.
+- **Context**: Need a responsive, verifiable, accessible application with strong Security, Efficiency, Testing, Accessibility, and Problem Statement Alignment.
 - **Decision**:
-  - Frontend: React 19, TypeScript strict mode, Vite 6, Tailwind CSS. Single-page architecture with zero heavy charting bloat (pure native SVG).
+  - Frontend: React 19, TypeScript strict mode, Vite 6, Tailwind CSS v4. Single-page architecture with zero heavy charting bloat (pure native SVG).
   - Backend: Express 5 with defensive middleware on Node.js 20+.
-  - State: Decoupled context provider with local storage persistence and clean action signatures.
+  - State: Decoupled context provider with client-side `localStorage` persistence, runtime schema validation, and clean action signatures.
 
 ## ADR 002: Deterministic Calculation Engine
 - **Context**: LLMs hallucinate numerical metrics and pollutant chemistry. All mathematical calculations must be deterministic, reproducible, and mathematically grounded.
