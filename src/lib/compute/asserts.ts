@@ -23,6 +23,13 @@ export interface InterpolationRange {
 }
 
 /**
+ * Checks whether an object has a property as its own (non-inherited) key.
+ */
+export function hasOwnKey(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+/**
  * Piecewise linear interpolation for pollutant sub-index.
  * Formula: I = ((I_hi - I_lo) / (BP_hi - BP_lo)) * (Cp - BP_lo) + I_lo
  */

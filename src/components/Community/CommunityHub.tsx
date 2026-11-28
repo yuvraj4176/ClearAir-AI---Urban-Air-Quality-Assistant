@@ -128,7 +128,7 @@ export const CommunityHub = memo(function CommunityHub() {
   const { pledges, togglePledge, alerts, dismissAlert, selectedZone, language } = useAppContext();
   const [aiAdvisory, setAiAdvisory] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const t = TRANSLATIONS[language] || TRANSLATIONS.en;
+  const t = Object.prototype.hasOwnProperty.call(TRANSLATIONS, language) ? TRANSLATIONS[language] : TRANSLATIONS.en;
 
   const collectiveMetrics = useMemo(() => {
     const counts: Record<string, number> = {};

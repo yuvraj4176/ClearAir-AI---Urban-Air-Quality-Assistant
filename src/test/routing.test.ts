@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { dijkstraLowestExposure, type PathEdge } from '@/lib/aqiCompute';
+import { dijkstraLowestExposure, calculateCommunityOffset, type PathEdge } from '@/lib/aqiCompute';
 import { useExposureRouting } from '@/hooks/useExposureRouting';
 import { AppContextProvider } from '@/context/AppContext';
 import { TRANSIT_GRAPH } from '@/lib/constants';
@@ -37,9 +37,16 @@ describe('dijkstraLowestExposure algorithm', () => {
     });
   });
 
-  it('returns null if start or target node is missing from graph', () => {
+  it('returns null if start or target node is missing or matches prototype keys', () => {
     expect(dijkstraLowestExposure(TRANSIT_GRAPH, 'UNKNOWN_START', 'N-WORK')).toBeNull();
     expect(dijkstraLowestExposure(TRANSIT_GRAPH, 'N-HOME', 'UNKNOWN_TARGET')).toBeNull();
+    expect(dijkstraLowestExposure(TRANSIT_GRAPH, '__proto__', 'N-WORK')).toBeNull();
+    expect(dijkstraLowestExposure(TRANSIT_GRAPH, 'N-HOME', 'constructor')).toBeNull();
+  });
+
+  it('ignores prototype keys in calculateCommunityOffset without producing NaN', () => {
+    const result = calculateCommunityOffset({ constructor: 5, toString: 2, carpool: 1 });
+    expect(result).toEqual({ totalCo2Kg: 4.8, totalPm25Grams: 22 });
   });
 
   it('returns null if target is unreachable in disconnected graph', () => {

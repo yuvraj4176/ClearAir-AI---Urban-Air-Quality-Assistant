@@ -124,7 +124,7 @@ export const Header = memo(function Header() {
   const { activeTab, setActiveTab, selectedZone, language, setLanguage, accessibilityMode, setAccessibilityMode } =
     useAppContext();
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
-  const t = TRANSLATIONS[language] || TRANSLATIONS.en;
+  const t = Object.prototype.hasOwnProperty.call(TRANSLATIONS, language) ? TRANSLATIONS[language] : TRANSLATIONS.en;
   const tabs = useMemo(() => buildNavTabs(t), [t]);
   const registerTabRef = useCallback((tabId: TabId, el: HTMLButtonElement | null) => {
     tabRefs.current[tabId] = el;

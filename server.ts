@@ -11,9 +11,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { insightCache, hashPayload, getCachedEntry, setCachedEntry } from './server/cache';
-import { validateZone, validatePersona, sanitizeText, type ValidatedZone } from './server/validators';
+import {
+  validateZone,
+  validatePersona,
+  isAllowedLanguage,
+  type ValidatedZone,
+} from './server/validators';
 import { helmetMiddleware, corsMiddleware, aiRateLimiter, safeErrorHandler } from './server/middleware';
-import { getAiRoutineInsights, getEmergencyAdvisoryText } from './server/aiService';
+import { getAiRoutineInsightsWithMeta, getEmergencyAdvisoryWithMeta } from './server/aiService';
 
 dotenv.config();
 
@@ -27,20 +32,55 @@ export const app = express();
 const parsedPort = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
 const PORT = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535 ? parsedPort : 3001;
 
-function parseZoneRequest(req: Request): { zone: ValidatedZone; cleanLang: string } | null {
-  const { zone, language = 'en' } = req.body;
-  if (!validateZone(zone)) return null;
-  return { zone, cleanLang: sanitizeText(language, 10) || 'en' };
+function resolveTrustProxyHops(): number | false {
+  const raw = process.env.TRUST_PROXY_HOPS;
+  if (raw) {
+    const hops = parseInt(raw, 10);
+    if (Number.isInteger(hops) && hops > 0 && hops <= 10) return hops;
+  }
+  return process.env.VERCEL ? 1 : false;
 }
 
-async function withZoneCache(cachePayload: Record<string, unknown>, compute: () => Promise<unknown>): Promise<unknown> {
+const trustProxyHops = resolveTrustProxyHops();
+if (trustProxyHops !== false) {
+  app.set('trust proxy', trustProxyHops);
+}
+
+function isPlainBody(body: unknown): body is Record<string, unknown> {
+  return typeof body === 'object' && body !== null && !Array.isArray(body);
+}
+
+type ZoneParseResult =
+  | { ok: true; zone: ValidatedZone; cleanLang: 'en' | 'hi' | 'ar' | 'es'; body: Record<string, unknown> }
+  | { ok: false; error: string };
+
+function parseZoneRequest(req: Request, invalidZoneMsg: string): ZoneParseResult {
+  if (!isPlainBody(req.body)) {
+    return { ok: false, error: 'Invalid JSON request body.' };
+  }
+  const { zone, language = 'en' } = req.body;
+  if (!validateZone(zone)) {
+    return { ok: false, error: invalidZoneMsg };
+  }
+  if (!isAllowedLanguage(language)) {
+    return { ok: false, error: 'Unsupported language code.' };
+  }
+  return { ok: true, zone, cleanLang: language, body: req.body };
+}
+
+async function withAiCache<T>(
+  cachePayload: Record<string, unknown>,
+  compute: () => Promise<{ value: T; cacheable: boolean }>,
+): Promise<T> {
   const cacheKey = hashPayload(cachePayload);
   const cached = getCachedEntry(cacheKey);
-  if (cached) return cached.data;
+  if (cached) return cached.data as T;
 
-  const result = await compute();
-  setCachedEntry(cacheKey, result);
-  return result;
+  const { value, cacheable } = await compute();
+  if (cacheable) {
+    setCachedEntry(cacheKey, value);
+  }
+  return value;
 }
 
 // 1. Defensive Middleware Chain
@@ -60,53 +100,65 @@ app.get('/api/health', (_req: Request, res: Response) => {
 
 // 3. Routine Insights Endpoint
 app.post('/api/routine-insights', aiRateLimiter, async (req: Request, res: Response) => {
-  const parsed = parseZoneRequest(req);
-  if (!parsed) {
-    return res.status(400).json({ error: 'Invalid zone telemetry payload or out-of-range values.' });
+  const parsed = parseZoneRequest(req, 'Invalid zone telemetry payload or out-of-range values.');
+  if (!parsed.ok) {
+    return res.status(400).json({ error: parsed.error });
   }
-  const { persona } = req.body;
+  const { persona } = parsed.body;
   if (!validatePersona(persona)) {
     return res.status(400).json({ error: 'Invalid persona profile payload.' });
   }
 
   const { zone, cleanLang } = parsed;
-  const result = await withZoneCache(
-    {
-      personaId: persona.id,
-      sensitivityLevel: persona.sensitivityLevel,
-      zoneId: zone.zoneId,
-      aqi: zone.aqi,
-      pm25: zone.pm25,
-      no2: zone.no2,
-      temperatureC: zone.temperatureC,
-      windSpeedKmh: zone.windSpeedKmh,
-      inversionRisk: zone.inversionRisk,
-      cleanLang,
-    },
-    () => getAiRoutineInsights(persona, zone, cleanLang),
-  );
+  const cacheKeyPayload = {
+    type: 'routine',
+    personaId: persona.id,
+    personaName: persona.name,
+    subCategory: persona.subCategory,
+    sensitivityLevel: persona.sensitivityLevel,
+    preferredStartHour: persona.preferredStartHour,
+    preferredEndHour: persona.preferredEndHour,
+    zoneId: zone.zoneId,
+    zoneName: zone.zoneName,
+    aqi: zone.aqi,
+    pm25: zone.pm25,
+    pm10: zone.pm10,
+    no2: zone.no2,
+    temperatureC: zone.temperatureC,
+    windSpeedKmh: zone.windSpeedKmh,
+    inversionRisk: zone.inversionRisk,
+    cleanLang,
+  };
+
+  const result = await withAiCache(cacheKeyPayload, async () => {
+    const generated = await getAiRoutineInsightsWithMeta(persona, zone, cleanLang);
+    return { value: generated.data, cacheable: generated.isAiGenerated };
+  });
   return res.status(200).json(result);
 });
 
 // 4. Emergency Advisory Endpoint
 app.post('/api/emergency-advisory', aiRateLimiter, async (req: Request, res: Response) => {
-  const parsed = parseZoneRequest(req);
-  if (!parsed) {
-    return res.status(400).json({ error: 'Invalid zone telemetry payload.' });
+  const parsed = parseZoneRequest(req, 'Invalid zone telemetry payload.');
+  if (!parsed.ok) {
+    return res.status(400).json({ error: parsed.error });
   }
 
   const { zone, cleanLang } = parsed;
-  const advisory = await withZoneCache(
-    {
-      type: 'advisory',
-      zoneId: zone.zoneId,
-      aqi: zone.aqi,
-      pm25: zone.pm25,
-      inversionRisk: zone.inversionRisk,
-      cleanLang,
-    },
-    () => getEmergencyAdvisoryText(zone, cleanLang),
-  );
+  const cacheKeyPayload = {
+    type: 'advisory',
+    zoneId: zone.zoneId,
+    zoneName: zone.zoneName,
+    aqi: zone.aqi,
+    pm25: zone.pm25,
+    inversionRisk: zone.inversionRisk,
+    cleanLang,
+  };
+
+  const advisory = await withAiCache(cacheKeyPayload, async () => {
+    const generated = await getEmergencyAdvisoryWithMeta(zone, cleanLang);
+    return { value: generated.advisory, cacheable: generated.isAiGenerated };
+  });
   return res.status(200).json({ advisory });
 });
 

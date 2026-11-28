@@ -3,6 +3,8 @@
 // Dijkstra pathfinding for minimum cumulative smog exposure
 // ============================================================
 
+import { hasOwnKey } from './asserts';
+
 /**
  * Directed weighted edge in the urban transit exposure graph.
  */
@@ -36,7 +38,7 @@ function reconstructPath(previous: Record<string, string | null>, target: string
   let step: string | null = target;
   while (step !== null) {
     path.unshift(step);
-    step = previous[step];
+    step = hasOwnKey(previous, step) ? previous[step] : null;
   }
   return path;
 }
@@ -78,7 +80,7 @@ function relaxNeighbors(current: string, neighbors: PathEdge[] | undefined, stat
   if (!neighbors) return;
   const { distances, kmDistances, previous, unvisited } = state;
   for (const edge of neighbors) {
-    if (!unvisited.has(edge.to)) continue;
+    if (!unvisited.has(edge.to) || !hasOwnKey(distances, edge.to)) continue;
 
     const alt = distances[current] + edge.distanceKm * edge.exposureRate;
     if (alt < distances[edge.to]) {
@@ -98,7 +100,7 @@ export function dijkstraLowestExposure(
   start: string,
   target: string
 ): DijkstraResult | null {
-  if (!graph[start] || !graph[target]) return null;
+  if (!hasOwnKey(graph, start) || !hasOwnKey(graph, target)) return null;
   if (start === target) return { path: [start], totalDistance: 0, totalExposure: 0 };
 
   const state = initDijkstraState(graph, start);
@@ -116,7 +118,7 @@ export function dijkstraLowestExposure(
     }
 
     state.unvisited.delete(current);
-    relaxNeighbors(current, graph[current], state);
+    relaxNeighbors(current, hasOwnKey(graph, current) ? graph[current] : undefined, state);
   }
 
   return null;

@@ -273,5 +273,40 @@ describe('API Service Error & Resilience Handling', () => {
     await expect(apiService.generateEmergencyAdvisory(DEFAULT_ZONES[0], Language.English)).rejects.toThrow(
       'Malformed advisory payload'
     );
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          generatedAt: Date.now(),
+          persona: 'Asthmatic Child',
+          optimalOutdoorWindow: { startHour: 13, endHour: 16, rationale: 'Clear' },
+          hourlySchedule: [
+            {
+              hour: 8,
+              timeLabel: '08:00',
+              activity: 'Indoor study',
+              recommendation: 'indoor-only',
+              predictedAQI: 180,
+              inversionLikelihood: 'high',
+              healthImpactNotes: 'Stay indoors',
+            },
+          ],
+          totalExposureScore: 100,
+          carbonOffsetKg: 2,
+          generalAdvice: [{ injectedObject: true }],
+        }),
+      })
+    );
+
+    await expect(
+      apiService.generateDailyRoutine({
+        persona: DEFAULT_PERSONAS[0],
+        zone: DEFAULT_ZONES[0],
+        language: Language.English,
+      })
+    ).rejects.toThrow('Malformed daily routine payload');
   });
 });

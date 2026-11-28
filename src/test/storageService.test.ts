@@ -110,4 +110,27 @@ describe('storageService', () => {
     expect(() => storageService.saveRoutinePlan(SAMPLE_ROUTINE)).not.toThrow();
     expect(() => storageService.removeRoutinePlan()).not.toThrow();
   });
+
+  it('rejects prototype-pollution keys and out-of-range element fields', () => {
+    localStorage.setItem('cleanair_zones_v1', '{"__proto__":{"polluted":true}}');
+    localStorage.setItem('cleanair_active_persona_v1', '{"constructor":{"polluted":true},"id":"p1","name":"n"}');
+    localStorage.setItem(
+      'cleanair_routine_plan_v1',
+      JSON.stringify({ ...SAMPLE_ROUTINE, generalAdvice: [{ badObject: true }] })
+    );
+    localStorage.setItem(
+      'cleanair_community_pledges_v1',
+      JSON.stringify([{ ...DEFAULT_PLEDGES[0], category: 'toString' }])
+    );
+    localStorage.setItem(
+      'cleanair_iaq_rooms_v1',
+      JSON.stringify([{ ...DEFAULT_ROOMS[0], areaSqMeters: -10 }])
+    );
+
+    expect(storageService.getZones()).toEqual(DEFAULT_ZONES);
+    expect(storageService.getActivePersona()).toEqual(DEFAULT_PERSONAS[0]);
+    expect(storageService.getRoutinePlan()).toBeNull();
+    expect(storageService.getPledges()).toEqual(DEFAULT_PLEDGES);
+    expect(storageService.getRooms()).toEqual(DEFAULT_ROOMS);
+  });
 });

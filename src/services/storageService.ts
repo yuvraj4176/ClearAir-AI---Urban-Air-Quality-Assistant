@@ -18,89 +18,17 @@ import {
   DEFAULT_ROOMS,
   DEFAULT_PLEDGES,
 } from '@/lib/constants';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0;
-}
-
-function isUrbanZone(value: unknown): value is UrbanZone {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.zoneId === 'string' &&
-    typeof value.zoneName === 'string' &&
-    typeof value.aqi === 'number' &&
-    Number.isFinite(value.aqi) &&
-    Array.isArray(value.history)
-  );
-}
-
-function isUrbanZoneArray(value: unknown): value is UrbanZone[] {
-  return Array.isArray(value) && value.length > 0 && value.every(isUrbanZone);
-}
-
-function isPersonaProfile(value: unknown): value is PersonaProfile {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.id === 'string' &&
-    typeof value.name === 'string' &&
-    typeof value.sensitivityLevel === 'string' &&
-    typeof value.subCategory === 'string'
-  );
-}
-
-function isDailyRoutinePlan(value: unknown): value is DailyRoutinePlan {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.persona === 'string' &&
-    isRecord(value.optimalOutdoorWindow) &&
-    typeof value.optimalOutdoorWindow.startHour === 'number' &&
-    typeof value.optimalOutdoorWindow.endHour === 'number' &&
-    Array.isArray(value.hourlySchedule) &&
-    Array.isArray(value.generalAdvice)
-  );
-}
-
-function isIAQRoomConfig(value: unknown): value is IAQRoomConfig {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.roomId === 'string' &&
-    typeof value.roomName === 'string' &&
-    typeof value.areaSqMeters === 'number' &&
-    typeof value.ceilingHeightMeters === 'number' &&
-    typeof value.purifierCadrM3H === 'number'
-  );
-}
-
-function isIAQRoomArray(value: unknown): value is IAQRoomConfig[] {
-  return Array.isArray(value) && value.length > 0 && value.every(isIAQRoomConfig);
-}
-
-function isCommunityPledge(value: unknown): value is CommunityPledge {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.id === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.category === 'string' &&
-    typeof value.currentParticipants === 'number' &&
-    typeof value.userPledged === 'boolean'
-  );
-}
-
-function isCommunityPledgeArray(value: unknown): value is CommunityPledge[] {
-  return Array.isArray(value) && value.length > 0 && value.every(isCommunityPledge);
-}
-
-function isLanguage(value: unknown): value is Language {
-  return typeof value === 'string' && Object.values(Language).some((lang) => lang === value);
-}
-
-function isAccessibilityMode(value: unknown): value is AccessibilityMode {
-  return typeof value === 'string' && Object.values(AccessibilityMode).some((mode) => mode === value);
-}
+import {
+  hasUnsafeProtoKeysDeep,
+  isNonEmptyString,
+  isUrbanZoneArray,
+  isPersonaProfile,
+  isDailyRoutinePlan,
+  isIAQRoomArray,
+  isCommunityPledgeArray,
+  isLanguage,
+  isAccessibilityMode,
+} from './storageValidators';
 
 function safeParse<T>(
   raw: string | null,
@@ -110,6 +38,7 @@ function safeParse<T>(
   if (!raw) return fallback;
   try {
     const parsed: unknown = JSON.parse(raw);
+    if (hasUnsafeProtoKeysDeep(parsed)) return fallback;
     return isValid(parsed) ? parsed : fallback;
   } catch {
     return fallback;
@@ -154,7 +83,11 @@ export const storageService = {
   /** Retrieves the currently selected urban zone identifier. */
   getSelectedZoneId(): string {
     if (typeof window === 'undefined') return DEFAULT_ZONES[0].zoneId;
-    return safeParse(localStorage.getItem(STORAGE_KEYS.SELECTED_ZONE), DEFAULT_ZONES[0].zoneId, isNonEmptyString);
+    return safeParse(
+      localStorage.getItem(STORAGE_KEYS.SELECTED_ZONE),
+      DEFAULT_ZONES[0].zoneId,
+      (value): value is string => isNonEmptyString(value, 50)
+    );
   },
 
   /** Persists the selected urban zone identifier. */

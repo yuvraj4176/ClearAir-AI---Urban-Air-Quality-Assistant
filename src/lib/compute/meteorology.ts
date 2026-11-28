@@ -3,7 +3,7 @@
 // Meteorological inversion risk modeling and community emission offset
 // ============================================================
 
-import { assertFiniteNumber } from './asserts';
+import { assertFiniteNumber, hasOwnKey } from './asserts';
 
 /**
  * Atmospheric temperature inversion assessment result.
@@ -71,9 +71,10 @@ export function calculateCommunityOffset(pledgeCounts: Record<string, number>): 
   let totalPm25Grams = 0;
 
   for (const [key, count] of Object.entries(pledgeCounts)) {
-    if (typeof count === 'number' && Number.isFinite(count) && count > 0 && OFFSET_WEIGHTS[key]) {
-      totalCo2Kg += count * OFFSET_WEIGHTS[key].co2Kg;
-      totalPm25Grams += count * OFFSET_WEIGHTS[key].pm25Grams;
+    if (typeof count === 'number' && Number.isFinite(count) && count > 0 && hasOwnKey(OFFSET_WEIGHTS, key)) {
+      const weight = OFFSET_WEIGHTS[key];
+      totalCo2Kg += count * weight.co2Kg;
+      totalPm25Grams += count * weight.pm25Grams;
     }
   }
 

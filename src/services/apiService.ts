@@ -9,6 +9,11 @@ import type {
   DailyRoutinePlan,
   Language,
 } from '@/types';
+import {
+  isNonEmptyString,
+  isSafeRecord,
+  isValidRoutinePlan,
+} from './storageValidators';
 
 /**
  * Request payload sent to the AI daily routine optimization endpoint.
@@ -23,22 +28,6 @@ const rawApiBase: unknown = import.meta.env.VITE_API_BASE_URL;
 const API_BASE = typeof rawApiBase === 'string' ? rawApiBase : '';
 const REQUEST_TIMEOUT_MS = 10000;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isDailyRoutinePlan(value: unknown): value is DailyRoutinePlan {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.persona === 'string' &&
-    isRecord(value.optimalOutdoorWindow) &&
-    typeof value.optimalOutdoorWindow.startHour === 'number' &&
-    typeof value.optimalOutdoorWindow.endHour === 'number' &&
-    Array.isArray(value.hourlySchedule) &&
-    Array.isArray(value.generalAdvice)
-  );
-}
-
 async function fetchWithTimeout(input: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
   const timerId = setTimeout(() => controller.abort(), timeoutMs);
@@ -50,7 +39,7 @@ async function fetchWithTimeout(input: string, init?: RequestInit, timeoutMs = R
 }
 
 function extractErrorString(body: unknown): string | null {
-  if (!isRecord(body) || typeof body.error !== 'string') return null;
+  if (!isSafeRecord(body) || typeof body.error !== 'string') return null;
   return body.error.trim().length > 0 ? body.error : null;
 }
 
@@ -81,7 +70,7 @@ export const apiService = {
     }
 
     const data: unknown = await res.json();
-    if (!isDailyRoutinePlan(data)) {
+    if (!isValidRoutinePlan(data, true)) {
       throw new Error('Malformed daily routine payload received from server');
     }
     return data;
@@ -101,7 +90,7 @@ export const apiService = {
     }
 
     const data: unknown = await res.json();
-    if (!isRecord(data) || typeof data.advisory !== 'string') {
+    if (!isSafeRecord(data) || !isNonEmptyString(data.advisory, 2000)) {
       throw new Error('Malformed advisory payload received from server');
     }
     return data.advisory;
