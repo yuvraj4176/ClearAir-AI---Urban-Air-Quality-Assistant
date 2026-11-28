@@ -261,16 +261,29 @@ function helmetMiddleware(req, res, next) {
   res.setHeader("Permissions-Policy", PERMISSIONS_POLICY);
   baseHelmetMiddleware(req, res, next);
 }
-var corsMiddleware = cors({
-  origin: (origin, callback) => {
-    if (!origin || isAllowedOrigin(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error(`CORS policy violation: ${origin}`), false);
-  },
+var BASE_CORS_OPTIONS = {
   methods: ["GET", "POST"],
   allowedHeaders: ["Content-Type"],
   credentials: false
+};
+function isSameHostOrigin(origin, hostHeader) {
+  if (!hostHeader) return false;
+  try {
+    const parsed = new URL(origin);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.host === hostHeader;
+  } catch {
+    return false;
+  }
+}
+var corsMiddleware = cors((req, callback) => {
+  const origin = req.headers.origin;
+  if (!origin || isAllowedOrigin(origin) || isSameHostOrigin(origin, req.headers.host)) {
+    return callback(null, { ...BASE_CORS_OPTIONS, origin: true });
+  }
+  return callback(new Error(`CORS policy violation: ${origin}`), {
+    ...BASE_CORS_OPTIONS,
+    origin: false
+  });
 });
 var aiRateLimiter = rateLimit({
   windowMs: 60 * 1e3,

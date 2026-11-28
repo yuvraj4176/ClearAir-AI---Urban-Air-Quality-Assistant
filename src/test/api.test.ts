@@ -617,6 +617,37 @@ describe('HTTP Body Edge Cases, Advisory Cache Hit & Middleware Security', () =>
     }
   });
 
+  it('Allows same-host Origin in NODE_ENV=production while rejecting cross-origin 403', async () => {
+    vi.resetModules();
+    vi.stubEnv('NODE_ENV', 'production');
+    const { corsMiddleware: prodCors, safeErrorHandler: prodErrorHandler } = await import('../../server/middleware');
+
+    const prodApp = express();
+    prodApp.use(prodCors);
+    prodApp.get('/ping', (_req, res) => res.status(200).json({ ok: true }));
+    prodApp.use(prodErrorHandler);
+
+    const prodServer = await new Promise<Server>((resolve) => {
+      const s = prodApp.listen(0, () => resolve(s));
+    });
+    try {
+      const addr = prodServer.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+
+      const sameHostRes = await fetch(`http://localhost:${port}/ping`, {
+        headers: { Origin: `http://localhost:${port}` },
+      });
+      expect(sameHostRes.status).toBe(200);
+
+      const crossOriginRes = await fetch(`http://localhost:${port}/ping`, {
+        headers: { Origin: 'http://localhost:9999' },
+      });
+      expect(crossOriginRes.status).toBe(403);
+    } finally {
+      await new Promise<void>((resolve) => prodServer.close(() => resolve()));
+    }
+  });
+
   it('Enforces trust proxy + X-Forwarded-For rate limit 429 after 30 requests per IP', async () => {
     vi.resetModules();
     vi.stubEnv('NODE_ENV', 'test');

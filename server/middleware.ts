@@ -80,19 +80,37 @@ export function helmetMiddleware(req: Request, res: Response, next: NextFunction
   baseHelmetMiddleware(req, res, next);
 }
 
-/**
- * Dynamic CORS middleware restricting cross-origin requests to allowlisted origins.
- */
-export const corsMiddleware = cors({
-  origin: (origin, callback) => {
-    if (!origin || isAllowedOrigin(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error(`CORS policy violation: ${origin}`), false);
-  },
+const BASE_CORS_OPTIONS: cors.CorsOptions = {
   methods: ['GET', 'POST'],
   allowedHeaders: ['Content-Type'],
   credentials: false,
+};
+
+function isSameHostOrigin(origin: string, hostHeader: string | undefined): boolean {
+  if (!hostHeader) return false;
+  try {
+    const parsed = new URL(origin);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.host === hostHeader
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Dynamic CORS middleware restricting cross-origin requests to allowlisted or same-host origins.
+ */
+export const corsMiddleware = cors((req, callback) => {
+  const origin = req.headers.origin;
+  if (!origin || isAllowedOrigin(origin) || isSameHostOrigin(origin, req.headers.host)) {
+    return callback(null, { ...BASE_CORS_OPTIONS, origin: true });
+  }
+  return callback(new Error(`CORS policy violation: ${origin}`), {
+    ...BASE_CORS_OPTIONS,
+    origin: false,
+  });
 });
 
 /**
