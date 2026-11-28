@@ -14,6 +14,12 @@ export interface TabDefinition {
   icon: string;
 }
 
+export const FOCUS_RING_CLASS =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300';
+
+export const FOCUS_RING_INSET_CLASS =
+  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-300';
+
 /**
  * Builds the ordered navigation tab list from the active translation dictionary.
  */
@@ -51,8 +57,11 @@ export interface SparklineGeometry {
  * Computes normalized SVG coordinates and path data for a numeric telemetry series.
  */
 export function buildSparklineGeometry(values: number[], width: number, height: number): SparklineGeometry {
-  const max = Math.max(...values, 1);
-  const min = Math.min(...values, 0);
+  if (values.length === 0) {
+    return { min: 0, max: 0, points: [], path: '' };
+  }
+  const max = Math.max(...values);
+  const min = Math.min(...values);
   const range = max - min || 1;
   const step = width / Math.max(1, values.length - 1);
 

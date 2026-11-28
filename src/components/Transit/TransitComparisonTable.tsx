@@ -27,17 +27,17 @@ const ComparisonRow = memo(function ComparisonRow({ item }: { item: TransitRoute
       <td className="py-3.5 px-3 flex items-center gap-2">
         {item.isRecommended && (
           <>
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Recommended Option" aria-hidden="true" />
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" title="Recommended Option" aria-hidden="true" />
             <span className="sr-only">(Recommended)</span>
           </>
         )}
         <span className="text-white">{item.modeLabel}</span>
       </td>
-      <td className="py-3.5 px-3 whitespace-nowrap">{item.durationMinutes} mins</td>
+      <td className="py-3.5 px-3 whitespace-nowrap"><bdi dir="ltr">{item.durationMinutes} mins</bdi></td>
       <td className="py-3.5 px-3 font-mono font-bold">
-        <span className={getDoseColorClass(item.pm25ExposureDoseUg)}>{item.pm25ExposureDoseUg} µg</span>
+        <span className={getDoseColorClass(item.pm25ExposureDoseUg)}><bdi dir="ltr">{item.pm25ExposureDoseUg} µg</bdi></span>
       </td>
-      <td className="py-3.5 px-3 whitespace-nowrap">{item.co2EmissionsKg} kg</td>
+      <td className="py-3.5 px-3 whitespace-nowrap"><bdi dir="ltr">{item.co2EmissionsKg} kg</bdi></td>
       <td className="py-3.5 px-3">
         <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${badgeClass}`}>
           {item.healthRiskRating}
@@ -56,12 +56,12 @@ export const TransitComparisonTable = memo(function TransitComparisonTable({
 }: TransitComparisonTableProps) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs text-slate-200 border-collapse">
+      <table className="w-full text-start text-xs text-slate-200 border-collapse">
         <caption className="sr-only">
           Comparison of transit modes by duration, PM2.5 exposure dose, carbon emissions, and health risk
         </caption>
         <thead>
-          <tr className="border-b border-slate-700/60 text-slate-400 uppercase text-[10px] tracking-wider">
+          <tr className="border-b border-slate-500 text-slate-400 uppercase text-[10px] tracking-wider">
             <th scope="col" className="py-3 px-3">Transit Mode</th>
             <th scope="col" className="py-3 px-3">Duration</th>
             <th scope="col" className="py-3 px-3">PM2.5 Inhaled Dose</th>
@@ -70,7 +70,7 @@ export const TransitComparisonTable = memo(function TransitComparisonTable({
             <th scope="col" className="py-3 px-3">Clinical Advisory</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-800/60">
+        <tbody className="divide-y divide-slate-700/60">
           {modalComparisons.map((item) => (
             <ComparisonRow key={item.mode} item={item} />
           ))}

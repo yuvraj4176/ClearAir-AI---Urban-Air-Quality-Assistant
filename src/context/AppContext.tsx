@@ -28,7 +28,21 @@ function applyDocumentLanguage(lang: Language): void {
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('dir', lang === Language.Arabic ? 'rtl' : 'ltr');
     document.documentElement.setAttribute('lang', lang);
+    document.documentElement.classList.toggle('font-arabic', lang === Language.Arabic);
   }
+}
+
+function resolveInitialA11yMode(): AccessibilityMode {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage.getItem('cleanair_accessibility_mode_v1') === null) {
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return AccessibilityMode.ReducedMotion;
+      }
+    }
+  } catch {
+    // Storage access blocked in sandboxed environments
+  }
+  return storageService.getAccessibilityMode();
 }
 
 function usePreferencesState() {
@@ -39,9 +53,7 @@ function usePreferencesState() {
     applyDocumentLanguage(saved);
     return saved;
   });
-  const [accessibilityMode, setAccessibilityModeState] = useState<AccessibilityMode>(() =>
-    storageService.getAccessibilityMode()
-  );
+  const [accessibilityMode, setAccessibilityModeState] = useState<AccessibilityMode>(resolveInitialA11yMode);
   const [routinePlan, setRoutinePlanState] = useState<DailyRoutinePlan | null>(() => storageService.getRoutinePlan());
 
   const setActiveTab = useCallback((tab: TabId) => setActiveTabState(tab), []);

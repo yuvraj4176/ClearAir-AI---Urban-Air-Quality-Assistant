@@ -23,7 +23,7 @@ export const DIYHackGrid = memo(function DIYHackGrid() {
         {DIY_HACKS.map((hack) => (
           <div
             key={hack.id}
-            className="bg-slate-900/60 border border-slate-700/50 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-slate-600 transition-all"
+            className="bg-slate-900/60 border border-slate-500 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-slate-400 transition-all"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -33,15 +33,15 @@ export const DIYHackGrid = memo(function DIYHackGrid() {
                 </span>
               </div>
               <div className="text-xs text-emerald-400 font-semibold mt-1">
-                Clean Air Output: {hack.cadrDelivery}
+                Clean Air Output: <bdi dir="ltr">{hack.cadrDelivery}</bdi>
               </div>
               <div className="text-xs text-slate-300 mt-2">
                 <strong>Materials:</strong> {hack.materials}
               </div>
               <p className="text-xs text-slate-400 mt-2 leading-relaxed">{hack.instructions}</p>
             </div>
-            <div className="pt-3 border-t border-slate-800 text-[11px] text-sky-400 font-medium">
-              🎯 {hack.efficiencyBonus}
+            <div className="pt-3 border-t border-slate-600 text-[11px] text-sky-400 font-medium">
+              <span aria-hidden="true">🎯</span> {hack.efficiencyBonus}
             </div>
           </div>
         ))}

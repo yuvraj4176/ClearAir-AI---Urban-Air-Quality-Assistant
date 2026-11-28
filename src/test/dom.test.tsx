@@ -69,14 +69,36 @@ describe('Tab Navigation Interactions', () => {
     expect(communityTab).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('applies reduced-motion class when Reduced Motion accessibility mode is selected', () => {
+  it('applies reduced-motion and high-contrast classes and updates RTL Arabic document attributes', () => {
     const { container } = render(<App />);
     const a11ySelect = screen.getByLabelText(/Accessibility Mode/i);
     fireEvent.change(a11ySelect, { target: { value: 'reduced-motion' } });
     expect(container.firstElementChild).toHaveClass('reduced-motion');
 
+    fireEvent.change(a11ySelect, { target: { value: 'high-contrast' } });
+    expect(container.firstElementChild).toHaveClass('high-contrast');
+
     fireEvent.change(a11ySelect, { target: { value: 'screen-reader' } });
     expect(container.firstElementChild).toHaveAttribute('data-a11y-mode', 'screen-reader');
+
+    const langSelect = screen.getByLabelText(/Select Language/i);
+    fireEvent.change(langSelect, { target: { value: 'ar' } });
+    expect(document.documentElement).toHaveAttribute('dir', 'rtl');
+    expect(document.documentElement).toHaveAttribute('lang', 'ar');
+    expect(document.documentElement).toHaveClass('font-arabic');
+
+    fireEvent.change(langSelect, { target: { value: 'en' } });
+    expect(document.documentElement).toHaveAttribute('dir', 'ltr');
+    expect(document.documentElement).toHaveAttribute('lang', 'en');
+  });
+
+  it('dismisses floating AlertBanner alerts with Escape key', () => {
+    render(<App />);
+    const banner = screen.getByRole('complementary', { name: /Active air quality alerts/i });
+    const dismissButtons = screen.getAllByRole('button', { name: /Dismiss alert for/i });
+    expect(dismissButtons).toHaveLength(2);
+    fireEvent.keyDown(banner, { key: 'Escape' });
+    expect(screen.getAllByRole('button', { name: /Dismiss alert for/i })).toHaveLength(1);
   });
 });
 
@@ -106,6 +128,11 @@ describe('Telemetry Simulation Controls', () => {
     fireEvent.click(cleanBtn);
 
     expect(cleanBtn).toBeInTheDocument();
+
+    const industrialPin = screen.getByRole('button', { name: /North Industrial Belt: AQI 342/i });
+    fireEvent.click(industrialPin);
+    expect(industrialPin).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/North Industrial Belt Air Quality Index: 342/i);
   });
 });
 

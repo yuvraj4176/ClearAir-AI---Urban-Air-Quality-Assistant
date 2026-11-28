@@ -24,7 +24,10 @@ describe('App Root Layout Rendering', () => {
     const tabpanel = screen.getByRole('tabpanel');
     expect(tabpanel).toBeInTheDocument();
     expect(tabpanel).toHaveAttribute('id', 'panel-dashboard');
+    expect(tabpanel).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('tab', { name: /Air Telemetry/i })).toHaveAttribute('aria-controls', 'panel-dashboard');
+    expect(screen.getByRole('complementary', { name: /Active air quality alerts/i })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('contentinfo', { name: /application footer/i })).toBeInTheDocument();
     expect(screen.getAllByText('CleanAir AI').length).toBeGreaterThan(0);
     expect(screen.getByText('LIVE')).toBeInTheDocument();
@@ -40,8 +43,11 @@ describe('AirTelemetryDashboard Rendering', () => {
     );
 
     expect(screen.getByLabelText(/Hyperlocal AQI Telemetry Dashboard/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Air Quality Index: 218/i);
     expect(screen.getByText(/Urban Smog Heatmap/i)).toBeInTheDocument();
     expect(screen.getByText(/Pollutant Trend Sparklines/i)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /Interactive urban air quality monitoring pins/i })).toBeInTheDocument();
+    expect(screen.getByText(/Hazardous \(301\+\)/i)).toBeInTheDocument();
   });
 
   it('renders screen reader twin (.sr-only) for SVG heatmap (WCAG Twin Representation)', () => {
@@ -107,8 +113,8 @@ describe('IAQCenter Rendering', () => {
     );
 
     expect(screen.getByText(/Room CADR & Indoor Air Quality/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Floor Area/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Purifier Clean Air Delivery Rate/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Floor Area/i)).toHaveAttribute('aria-valuetext', '16 square meters');
+    expect(screen.getByLabelText(/Purifier Clean Air Delivery Rate/i)).toHaveAttribute('aria-valuetext', '180 cubic meters per hour');
     expect(screen.getByText(/Corsi-Rosenthal Box/i)).toBeInTheDocument();
   });
 });

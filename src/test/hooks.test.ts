@@ -73,11 +73,12 @@ describe('Extracted pure UI helpers', () => {
 
   it('builds SVG sparkline geometry with valid SVG path and point count', () => {
     const geo = buildSparklineGeometry([10, 50, 30], 100, 40);
-    expect(geo.min).toBe(0);
+    expect(geo.min).toBe(10);
     expect(geo.max).toBe(50);
     expect(geo.points).toHaveLength(3);
     expect(geo.path.startsWith('M0.0,')).toBe(true);
     expect(geo.path).toContain('L50.0,');
+    expect(buildSparklineGeometry([], 100, 40)).toEqual({ min: 0, max: 0, points: [], path: '' });
   });
 
   it('resolves LTR and RTL keyboard tab navigation indices', () => {

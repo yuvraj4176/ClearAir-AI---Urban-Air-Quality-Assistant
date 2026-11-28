@@ -1,10 +1,11 @@
 import { Component, memo, lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { AppContextProvider } from '@/context/AppContext';
 import { useAppContext } from '@/context/useAppContext';
-import { AccessibilityMode, TabId } from '@/types';
+import { AccessibilityMode, Language, TabId } from '@/types';
 import { Header } from '@/components/Navigation/Header';
 import { AlertBanner } from '@/components/shared/AlertBanner';
 import { AirTelemetryDashboard } from '@/components/Dashboard/AirTelemetryDashboard';
+import { FOCUS_RING_CLASS } from '@/components/shared/uiHelpers';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -17,15 +18,24 @@ class ModuleErrorBoundary extends Component<{ children: ReactNode }, ErrorBounda
     return { hasError: true };
   }
 
+  private handleRetry = () => {
+    this.setState({ hasError: false }, () => {
+      requestAnimationFrame(() => {
+        const panel = document.querySelector('[role="tabpanel"]');
+        if (panel instanceof HTMLElement) panel.focus();
+      });
+    });
+  };
+
   render() {
     if (this.state.hasError) {
       return (
-        <div role="alert" className="p-6 rounded-2xl bg-red-950/40 border border-red-500/50 text-red-200 text-sm">
+        <div role="alert" className="p-6 rounded-2xl bg-red-950/40 border border-red-400 text-red-200 text-sm">
           <p className="font-bold">Unable to load this module right now.</p>
           <button
             type="button"
-            onClick={() => this.setState({ hasError: false })}
-            className="mt-3 px-4 py-1.5 rounded-xl bg-red-800 text-white text-xs font-semibold hover:bg-red-700"
+            onClick={this.handleRetry}
+            className={`mt-3 px-4 py-1.5 rounded-xl bg-red-800 text-white text-xs font-semibold hover:bg-red-700 ${FOCUS_RING_CLASS}`}
           >
             Retry Module
           </button>
@@ -59,28 +69,36 @@ const TAB_PANELS: Record<TabId, ComponentType> = {
 
 const A11Y_CLASSES: Record<AccessibilityMode, string> = {
   [AccessibilityMode.Standard]: '',
-  [AccessibilityMode.HighContrast]: 'contrast-125',
+  [AccessibilityMode.HighContrast]: 'high-contrast',
   [AccessibilityMode.ReducedMotion]: 'reduced-motion',
   [AccessibilityMode.ScreenReader]: 'leading-relaxed tracking-wide',
 };
 
-const AppFooter = memo(function AppFooter() {
+const A11Y_STATUS_MESSAGES: Record<AccessibilityMode, string> = {
+  [AccessibilityMode.Standard]: '',
+  [AccessibilityMode.HighContrast]: 'High contrast mode active.',
+  [AccessibilityMode.ReducedMotion]: 'Reduced motion mode active.',
+  [AccessibilityMode.ScreenReader]: 'Screen reader enhanced mode active.',
+};
+
+const AppFooter = memo(function AppFooter({ langAttr }: { langAttr?: string }) {
   return (
     <footer
       aria-label="Application footer"
-      className="border-t border-slate-800 bg-[#020817]/80 py-6 text-xs text-slate-400"
+      lang={langAttr}
+      className="border-t border-slate-500 bg-[#020817]/80 py-6 text-xs text-slate-400"
     >
       <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <span className="font-bold text-slate-300">CleanAir AI</span>
-          <span>•</span>
+          <span aria-hidden="true">•</span>
           <span>WCAG 2.2 Level AA Compliant</span>
-          <span>•</span>
+          <span aria-hidden="true">•</span>
           <span>EPA Breakpoints Standardized</span>
         </div>
         <div className="flex items-center gap-4 text-slate-400">
           <span>Server-side Gemini 3.1 Flash Lite</span>
-          <span>•</span>
+          <span aria-hidden="true">•</span>
           <span>Zero-Trust Architecture</span>
         </div>
       </div>
@@ -89,22 +107,31 @@ const AppFooter = memo(function AppFooter() {
 });
 
 const AppShell = memo(function AppShell() {
-  const { activeTab, alerts, dismissAlert, accessibilityMode } = useAppContext();
+  const { activeTab, alerts, dismissAlert, accessibilityMode, language } = useAppContext();
   const ActivePanel = TAB_PANELS[activeTab];
-  const isScreenReaderMode = accessibilityMode === AccessibilityMode.ScreenReader;
+  const fallbackLangAttr = language !== Language.English ? 'en' : undefined;
 
   return (
     <div
       data-a11y-mode={accessibilityMode}
       className={`min-h-screen bg-[#020817] text-slate-100 flex flex-col justify-between ${A11Y_CLASSES[accessibilityMode]}`}
     >
-      <div aria-live="polite" className="sr-only">
-        {isScreenReaderMode ? 'Screen reader enhanced mode active.' : ''}
-      </div>
       <Header />
-      <AlertBanner alerts={alerts} onDismiss={dismissAlert} />
-      <main id="main-content" tabIndex={-1} className="max-w-7xl w-full mx-auto px-4 py-6 flex-1 focus:outline-none">
-        <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`} className="w-full">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`max-w-7xl w-full mx-auto px-4 py-6 flex-1 ${FOCUS_RING_CLASS}`}
+      >
+        <div role="status" aria-live="polite" className="sr-only">
+          {A11Y_STATUS_MESSAGES[accessibilityMode]}
+        </div>
+        <div
+          id={`panel-${activeTab}`}
+          role="tabpanel"
+          tabIndex={0}
+          aria-labelledby={`tab-${activeTab}`}
+          className={`w-full ${FOCUS_RING_CLASS}`}
+        >
           <ModuleErrorBoundary>
             <Suspense fallback={<div role="status" className="p-8 text-center text-sm text-slate-300">Loading module…</div>}>
               <ActivePanel />
@@ -112,7 +139,8 @@ const AppShell = memo(function AppShell() {
           </ModuleErrorBoundary>
         </div>
       </main>
-      <AppFooter />
+      <AlertBanner alerts={alerts} onDismiss={dismissAlert} />
+      <AppFooter langAttr={fallbackLangAttr} />
     </div>
   );
 });

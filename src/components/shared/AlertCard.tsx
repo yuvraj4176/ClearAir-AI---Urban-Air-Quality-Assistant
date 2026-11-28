@@ -1,25 +1,33 @@
 import { memo } from 'react';
 import type { CommunityAlert } from '@/types';
 import { getAlertSeverityTheme, type AlertSeverityTheme } from './statusStyles';
+import { FOCUS_RING_CLASS } from './uiHelpers';
 
 interface AlertCardProps {
   alert: CommunityAlert;
   onAction: (id: string) => void;
   variant: 'floating' | 'inline';
+  registerButtonRef?: (id: string, el: HTMLButtonElement | null) => void;
 }
 
 interface AlertVariantProps {
   alert: CommunityAlert;
   theme: AlertSeverityTheme;
   onAction: (id: string) => void;
+  registerButtonRef?: (id: string, el: HTMLButtonElement | null) => void;
 }
 
-const FloatingAlertCard = memo(function FloatingAlertCard({ alert, theme, onAction }: AlertVariantProps) {
+const FloatingAlertCard = memo(function FloatingAlertCard({
+  alert,
+  theme,
+  onAction,
+  registerButtonRef,
+}: AlertVariantProps) {
   return (
     <div className={`pointer-events-auto p-4 rounded-2xl border shadow-2xl backdrop-blur-md transition-all ${theme.container}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-lg animate-pulse" aria-hidden="true">{theme.icon}</span>
+          <span className="text-lg animate-pulse motion-reduce:animate-none" aria-hidden="true">{theme.icon}</span>
           <div>
             <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${theme.zoneBadge}`}>
               {alert.zone}
@@ -28,12 +36,13 @@ const FloatingAlertCard = memo(function FloatingAlertCard({ alert, theme, onActi
           </div>
         </div>
         <button
+          ref={(el) => registerButtonRef?.(alert.id, el)}
           type="button"
           onClick={() => onAction(alert.id)}
           aria-label={`Dismiss alert for ${alert.zone}`}
-          className="text-slate-400 hover:text-white p-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400"
+          className={`text-slate-300 hover:text-white min-w-8 min-h-8 flex items-center justify-center rounded-lg ${FOCUS_RING_CLASS}`}
         >
-          ✕
+          <span aria-hidden="true">✕</span>
         </button>
       </div>
       <p className="text-xs text-slate-200 mt-2 leading-relaxed">{alert.instructions}</p>
@@ -41,7 +50,12 @@ const FloatingAlertCard = memo(function FloatingAlertCard({ alert, theme, onActi
   );
 });
 
-const InlineAlertCard = memo(function InlineAlertCard({ alert, theme, onAction }: AlertVariantProps) {
+const InlineAlertCard = memo(function InlineAlertCard({
+  alert,
+  theme,
+  onAction,
+  registerButtonRef,
+}: AlertVariantProps) {
   return (
     <div
       role="region"
@@ -52,7 +66,7 @@ const InlineAlertCard = memo(function InlineAlertCard({ alert, theme, onAction }
         <span className="text-xl" aria-hidden="true">{theme.icon}</span>
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-300">
+            <span className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 border border-slate-500 text-slate-300">
               {alert.zone}
             </span>
             <h3 className="font-bold text-sm text-white">{alert.headline}</h3>
@@ -61,9 +75,10 @@ const InlineAlertCard = memo(function InlineAlertCard({ alert, theme, onAction }
         </div>
       </div>
       <button
+        ref={(el) => registerButtonRef?.(alert.id, el)}
         type="button"
         onClick={() => onAction(alert.id)}
-        className="text-xs px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 self-end sm:self-center focus:outline-none focus:ring-2 focus:ring-slate-400"
+        className={`text-xs px-3 py-1.5 min-h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 self-end sm:self-center border border-slate-500 ${FOCUS_RING_CLASS}`}
       >
         Acknowledge
       </button>
@@ -74,11 +89,11 @@ const InlineAlertCard = memo(function InlineAlertCard({ alert, theme, onAction }
 /**
  * Shared alert card rendered in both the floating AlertBanner and inline CommunityHub list.
  */
-export const AlertCard = memo(function AlertCard({ alert, onAction, variant }: AlertCardProps) {
+export const AlertCard = memo(function AlertCard({ alert, onAction, variant, registerButtonRef }: AlertCardProps) {
   const theme = getAlertSeverityTheme(alert.severity);
   return variant === 'floating' ? (
-    <FloatingAlertCard alert={alert} theme={theme} onAction={onAction} />
+    <FloatingAlertCard alert={alert} theme={theme} onAction={onAction} registerButtonRef={registerButtonRef} />
   ) : (
-    <InlineAlertCard alert={alert} theme={theme} onAction={onAction} />
+    <InlineAlertCard alert={alert} theme={theme} onAction={onAction} registerButtonRef={registerButtonRef} />
   );
 });
