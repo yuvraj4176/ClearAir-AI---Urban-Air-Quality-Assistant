@@ -73,6 +73,23 @@ describe('calculateCommuteMetrics across all transit modes', () => {
     expect(result.co2EmissionsKg).toBe(0);
   });
 
+  it('does not recommend Walking beyond 3 km even in clean air', () => {
+    const result = calculateCommuteMetrics(5, TransitMode.Walking, 40);
+    expect(result.mode).toBe(TransitMode.Walking);
+    expect(result.isRecommended).toBe(false);
+    expect(result.healthRiskRating).toBe('low');
+  });
+
+  it('assigns low and moderate health risk ratings at intermediate doses', () => {
+    // 10 km DieselBus at AQI 150 -> pm25 = 75, duration = 10/18 h, breathing = 0.6, protection = 0.5 -> dose = 12.5 ('low')
+    const lowRisk = calculateCommuteMetrics(10, TransitMode.DieselBus, 150);
+    expect(lowRisk.healthRiskRating).toBe('low');
+
+    // 10 km Cycling at AQI 50 -> pm25 = 25, duration = 10/15 h, breathing = 2.2, protection = 0 -> dose = 36.7 ('moderate')
+    const moderateRisk = calculateCommuteMetrics(10, TransitMode.Cycling, 50);
+    expect(moderateRisk.healthRiskRating).toBe('moderate');
+  });
+
   it('evaluates EV with HEPA cabin filtration', () => {
     const result = calculateCommuteMetrics(15, TransitMode.EV, 180);
     expect(result.mode).toBe(TransitMode.EV);
@@ -136,8 +153,12 @@ describe('calculateCommunityOffset', () => {
     expect(result.totalPm25Grams).toBe(2100);
   });
 
-  it('handles empty and unrecognized pledges gracefully', () => {
+  it('handles empty, non-finite, and unrecognized pledges gracefully', () => {
     expect(calculateCommunityOffset({})).toEqual({ totalCo2Kg: 0, totalPm25Grams: 0 });
     expect(calculateCommunityOffset({ unknownCategory: 50 })).toEqual({ totalCo2Kg: 0, totalPm25Grams: 0 });
+    expect(calculateCommunityOffset({ carpool: Infinity, 'clean-heating': -5 })).toEqual({
+      totalCo2Kg: 0,
+      totalPm25Grams: 0,
+    });
   });
 });

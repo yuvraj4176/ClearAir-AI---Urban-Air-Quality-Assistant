@@ -1,13 +1,4 @@
-// ============================================================
-// src/context/AppContext.tsx
-// Cross-cutting global state management (Auth, Language, Zones, Tabs)
-// Per CODING_CONVENTIONS.md §1 & ARCHITECTURE_PATTERNS.md §2.1
-// ============================================================
-/* oxlint-disable react/only-export-components */
-
 import {
-  createContext,
-  useContext,
   useState,
   useCallback,
   useMemo,
@@ -31,43 +22,68 @@ import {
 } from '@/lib/constants';
 import { storageService } from '@/services/storageService';
 import type { AppContextValue } from './types';
+import { AppContext } from './useAppContext';
 
-const AppContext = createContext<AppContextValue | null>(null);
+function applyDocumentLanguage(lang: Language): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('dir', lang === Language.Arabic ? 'rtl' : 'ltr');
+    document.documentElement.setAttribute('lang', lang);
+  }
+}
 
-export function AppContextProvider({ children }: { children: ReactNode }) {
+function usePreferencesState() {
   const [activeTab, setActiveTabState] = useState<TabId>(TabId.Dashboard);
-  const [zones, setZones] = useState<UrbanZone[]>(() => storageService.getZones());
-  const [selectedZoneId, setSelectedZoneIdState] = useState<string>(() => storageService.getSelectedZoneId());
   const [activePersona, setActivePersonaState] = useState<PersonaProfile>(() => storageService.getActivePersona());
   const [language, setLanguageState] = useState<Language>(() => {
     const saved = storageService.getLanguage();
-    if (typeof document !== 'undefined') {
-      document.documentElement.setAttribute('dir', saved === Language.Arabic ? 'rtl' : 'ltr');
-      document.documentElement.setAttribute('lang', saved);
-    }
+    applyDocumentLanguage(saved);
     return saved;
   });
   const [accessibilityMode, setAccessibilityModeState] = useState<AccessibilityMode>(() =>
     storageService.getAccessibilityMode()
   );
   const [routinePlan, setRoutinePlanState] = useState<DailyRoutinePlan | null>(() => storageService.getRoutinePlan());
-  const [rooms, setRooms] = useState<IAQRoomConfig[]>(() => storageService.getRooms());
-  const [pledges, setPledges] = useState<CommunityPledge[]>(() => storageService.getPledges());
-  const [alerts, setAlerts] = useState<CommunityAlert[]>(DEFAULT_ALERTS);
 
-  const selectedZone = useMemo(() => {
-    return zones.find((z) => z.zoneId === selectedZoneId) || zones[0] || DEFAULT_ZONES[0];
-  }, [zones, selectedZoneId]);
-
-  const setActiveTab = useCallback((tab: TabId) => {
-    setActiveTabState(tab);
+  const setActiveTab = useCallback((tab: TabId) => setActiveTabState(tab), []);
+  const setActivePersona = useCallback((persona: PersonaProfile) => {
+    setActivePersonaState(persona);
+    storageService.saveActivePersona(persona);
+  }, []);
+  const setLanguage = useCallback((lang: Language) => {
+    setLanguageState(lang);
+    storageService.saveLanguage(lang);
+    applyDocumentLanguage(lang);
+  }, []);
+  const setAccessibilityMode = useCallback((mode: AccessibilityMode) => {
+    setAccessibilityModeState(mode);
+    storageService.saveAccessibilityMode(mode);
+  }, []);
+  const setRoutinePlan = useCallback((plan: DailyRoutinePlan | null) => {
+    setRoutinePlanState(plan);
+    if (plan) storageService.saveRoutinePlan(plan);
   }, []);
 
+  return {
+    activeTab, setActiveTab,
+    activePersona, setActivePersona,
+    language, setLanguage,
+    accessibilityMode, setAccessibilityMode,
+    routinePlan, setRoutinePlan,
+  };
+}
+
+function useZoneState() {
+  const [zones, setZones] = useState<UrbanZone[]>(() => storageService.getZones());
+  const [selectedZoneId, setSelectedZoneIdState] = useState<string>(() => storageService.getSelectedZoneId());
+
+  const selectedZone = useMemo(
+    () => zones.find((z) => z.zoneId === selectedZoneId) || zones[0] || DEFAULT_ZONES[0],
+    [zones, selectedZoneId]
+  );
   const setSelectedZoneId = useCallback((id: string) => {
     setSelectedZoneIdState(id);
     storageService.saveSelectedZoneId(id);
   }, []);
-
   const updateZone = useCallback((zoneId: string, updates: Partial<UrbanZone>) => {
     setZones((prev) => {
       const next = prev.map((z) => (z.zoneId === zoneId ? { ...z, ...updates, lastUpdated: Date.now() } : z));
@@ -76,29 +92,14 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const setActivePersona = useCallback((persona: PersonaProfile) => {
-    setActivePersonaState(persona);
-    storageService.saveActivePersona(persona);
-  }, []);
+  return { zones, selectedZoneId, selectedZone, setSelectedZoneId, updateZone };
+}
 
-  const setLanguage = useCallback((lang: Language) => {
-    setLanguageState(lang);
-    storageService.saveLanguage(lang);
-    if (typeof document !== 'undefined') {
-      document.documentElement.setAttribute('dir', lang === Language.Arabic ? 'rtl' : 'ltr');
-      document.documentElement.setAttribute('lang', lang);
-    }
-  }, []);
-
-  const setAccessibilityMode = useCallback((mode: AccessibilityMode) => {
-    setAccessibilityModeState(mode);
-    storageService.saveAccessibilityMode(mode);
-  }, []);
-
-  const setRoutinePlan = useCallback((plan: DailyRoutinePlan | null) => {
-    setRoutinePlanState(plan);
-    if (plan) storageService.saveRoutinePlan(plan);
-  }, []);
+function useEnvironmentState() {
+  const zoneState = useZoneState();
+  const [rooms, setRooms] = useState<IAQRoomConfig[]>(() => storageService.getRooms());
+  const [pledges, setPledges] = useState<CommunityPledge[]>(() => storageService.getPledges());
+  const [alerts, setAlerts] = useState<CommunityAlert[]>(DEFAULT_ALERTS);
 
   const updateRoom = useCallback((roomId: string, updates: Partial<IAQRoomConfig>) => {
     setRooms((prev) => {
@@ -107,83 +108,39 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
-
   const togglePledge = useCallback((pledgeId: string) => {
     setPledges((prev) => {
       const next = prev.map((p) => {
-        if (p.id === pledgeId) {
-          const userPledged = !p.userPledged;
-          return {
-            ...p,
-            userPledged,
-            currentParticipants: userPledged ? p.currentParticipants + 1 : Math.max(0, p.currentParticipants - 1),
-          };
-        }
-        return p;
+        if (p.id !== pledgeId) return p;
+        const userPledged = !p.userPledged;
+        return {
+          ...p,
+          userPledged,
+          currentParticipants: userPledged ? p.currentParticipants + 1 : Math.max(0, p.currentParticipants - 1),
+        };
       });
       storageService.savePledges(next);
       return next;
     });
   }, []);
-
   const dismissAlert = useCallback((id: string) => {
     setAlerts((prev) => prev.filter((a) => a.id !== id));
   }, []);
 
-  const value = useMemo<AppContextValue>(() => ({
-    activeTab,
-    setActiveTab,
-    zones,
-    selectedZoneId,
-    selectedZone,
-    setSelectedZoneId,
-    updateZone,
-    personas: DEFAULT_PERSONAS,
-    activePersona,
-    setActivePersona,
-    language,
-    setLanguage,
-    accessibilityMode,
-    setAccessibilityMode,
-    routinePlan,
-    setRoutinePlan,
-    rooms,
-    updateRoom,
-    pledges,
-    togglePledge,
-    alerts,
-    dismissAlert,
-  }), [
-    activeTab,
-    setActiveTab,
-    zones,
-    selectedZoneId,
-    selectedZone,
-    setSelectedZoneId,
-    updateZone,
-    activePersona,
-    setActivePersona,
-    language,
-    setLanguage,
-    accessibilityMode,
-    setAccessibilityMode,
-    routinePlan,
-    setRoutinePlan,
-    rooms,
-    updateRoom,
-    pledges,
-    togglePledge,
-    alerts,
-    dismissAlert,
-  ]);
-
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return { ...zoneState, rooms, updateRoom, pledges, togglePledge, alerts, dismissAlert };
 }
 
-export function useAppContext(): AppContextValue {
-  const context = useContext(AppContext);
-  if (!context) {
-    throw new Error('useAppContext must be used within an AppContextProvider');
-  }
-  return context;
+/**
+ * Provides global CleanAir AI state (zones, persona, language, accessibility, IAQ, pledges, alerts).
+ */
+export function AppContextProvider({ children }: { children: ReactNode }) {
+  const prefs = usePreferencesState();
+  const env = useEnvironmentState();
+
+  const value = useMemo<AppContextValue>(
+    () => ({ ...prefs, ...env, personas: DEFAULT_PERSONAS }),
+    [prefs, env]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

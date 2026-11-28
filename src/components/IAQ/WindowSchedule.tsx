@@ -1,14 +1,12 @@
-// ============================================================
-// src/components/IAQ/WindowSchedule.tsx
-// Smart Inversion-Aware Window Ventilation Schedule
-// ============================================================
-
 import { memo } from 'react';
 
 interface WindowScheduleProps {
   currentAqi: number;
 }
 
+/**
+ * Displays an inversion-aware window ventilation schedule tailored to outdoor AQI.
+ */
 export const WindowSchedule = memo(function WindowSchedule({ currentAqi }: WindowScheduleProps) {
   return (
     <div className="bg-slate-900/60 border border-slate-700/50 rounded-3xl p-6 flex flex-col gap-3">

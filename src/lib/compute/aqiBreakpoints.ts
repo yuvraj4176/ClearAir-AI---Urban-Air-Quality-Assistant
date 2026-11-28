@@ -4,16 +4,32 @@
 // ============================================================
 
 import { AQICategory } from '@/types';
-import { assertFiniteNumber, linearInterpolation } from './asserts';
+import { assertFiniteNumber, linearInterpolation, type InterpolationRange } from './asserts';
+
+const PM25_BREAKPOINTS: readonly InterpolationRange[] = [
+  { bpLo: 0.0, bpHi: 12.0, iLo: 0, iHi: 50 },
+  { bpLo: 12.1, bpHi: 35.4, iLo: 51, iHi: 100 },
+  { bpLo: 35.5, bpHi: 55.4, iLo: 101, iHi: 150 },
+  { bpLo: 55.5, bpHi: 150.4, iLo: 151, iHi: 200 },
+  { bpLo: 150.5, bpHi: 250.4, iLo: 201, iHi: 300 },
+  { bpLo: 250.5, bpHi: 350.4, iLo: 301, iHi: 400 },
+  { bpLo: 350.5, bpHi: 500.4, iLo: 401, iHi: 500 },
+];
+
+const MAX_AQI_INDEX = 500;
+
+function assertNonNegativeAQI(aqi: number): void {
+  assertFiniteNumber(aqi, 'aqi');
+  if (aqi < 0) {
+    throw new RangeError(`AQI cannot be negative. Received: ${aqi}`);
+  }
+}
 
 /**
  * Calculates the EPA AQI Category based on numerical AQI index (0-500+).
  */
 export function calculateAQICategory(aqi: number): AQICategory {
-  assertFiniteNumber(aqi, 'aqi');
-  if (aqi < 0) {
-    throw new RangeError(`AQI cannot be negative. Received: ${aqi}`);
-  }
+  assertNonNegativeAQI(aqi);
 
   if (aqi <= 50) return AQICategory.Good;
   if (aqi <= 100) return AQICategory.Moderate;
@@ -27,7 +43,8 @@ export function calculateAQICategory(aqi: number): AQICategory {
  * Maps an AQI value to its standardized high-contrast design token hex color.
  */
 export function getAQIColor(aqi: number): string {
-  assertFiniteNumber(aqi, 'aqi');
+  assertNonNegativeAQI(aqi);
+
   if (aqi <= 50) return '#10b981'; // Emerald 500
   if (aqi <= 100) return '#f59e0b'; // Amber 500
   if (aqi <= 150) return '#f97316'; // Orange 500
@@ -47,13 +64,6 @@ export function calculatePM25SubIndex(pm25: number): number {
 
   // Round to one decimal place per EPA guideline
   const c = Math.round(pm25 * 10) / 10;
-
-  if (c <= 12.0) return linearInterpolation(c, 0.0, 12.0, 0, 50);
-  if (c <= 35.4) return linearInterpolation(c, 12.1, 35.4, 51, 100);
-  if (c <= 55.4) return linearInterpolation(c, 35.5, 55.4, 101, 150);
-  if (c <= 150.4) return linearInterpolation(c, 55.5, 150.4, 151, 200);
-  if (c <= 250.4) return linearInterpolation(c, 150.5, 250.4, 201, 300);
-  if (c <= 350.4) return linearInterpolation(c, 250.5, 350.4, 301, 400);
-  if (c <= 500.4) return linearInterpolation(c, 350.5, 500.4, 401, 500);
-  return 500;
+  const range = PM25_BREAKPOINTS.find((bp) => c <= bp.bpHi);
+  return range ? linearInterpolation(c, range) : MAX_AQI_INDEX;
 }

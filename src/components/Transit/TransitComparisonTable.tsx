@@ -1,15 +1,56 @@
-// ============================================================
-// src/components/Transit/TransitComparisonTable.tsx
-// Multi-modal transit comparison table with health risk indicators
-// ============================================================
-
 import { memo } from 'react';
 import type { TransitRouteComparison } from '@/types';
+import { getStatusPillClass, type StatusTone } from '@/components/shared/statusStyles';
 
 interface TransitComparisonTableProps {
   modalComparisons: TransitRouteComparison[];
 }
 
+const HEALTH_RISK_TONE: Record<string, StatusTone> = {
+  severe: 'danger',
+  moderate: 'warn',
+  low: 'neutral',
+  minimal: 'good',
+};
+
+function getDoseColorClass(doseUg: number): string {
+  if (doseUg > 40) return 'text-red-400';
+  if (doseUg > 20) return 'text-amber-400';
+  return 'text-emerald-400';
+}
+
+const ComparisonRow = memo(function ComparisonRow({ item }: { item: TransitRouteComparison }) {
+  const badgeClass = getStatusPillClass(HEALTH_RISK_TONE[item.healthRiskRating] ?? 'good');
+
+  return (
+    <tr className={`hover:bg-slate-800/30 transition-colors ${item.isRecommended ? 'bg-emerald-950/20 font-semibold' : ''}`}>
+      <td className="py-3.5 px-3 flex items-center gap-2">
+        {item.isRecommended && (
+          <>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Recommended Option" aria-hidden="true" />
+            <span className="sr-only">(Recommended)</span>
+          </>
+        )}
+        <span className="text-white">{item.modeLabel}</span>
+      </td>
+      <td className="py-3.5 px-3 whitespace-nowrap">{item.durationMinutes} mins</td>
+      <td className="py-3.5 px-3 font-mono font-bold">
+        <span className={getDoseColorClass(item.pm25ExposureDoseUg)}>{item.pm25ExposureDoseUg} µg</span>
+      </td>
+      <td className="py-3.5 px-3 whitespace-nowrap">{item.co2EmissionsKg} kg</td>
+      <td className="py-3.5 px-3">
+        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${badgeClass}`}>
+          {item.healthRiskRating}
+        </span>
+      </td>
+      <td className="py-3.5 px-3 text-slate-300 max-w-xs">{item.advisory}</td>
+    </tr>
+  );
+});
+
+/**
+ * Multi-modal transit comparison table displaying duration, PM2.5 dose, CO2 footprint, and health risk.
+ */
 export const TransitComparisonTable = memo(function TransitComparisonTable({
   modalComparisons,
 }: TransitComparisonTableProps) {
@@ -31,53 +72,7 @@ export const TransitComparisonTable = memo(function TransitComparisonTable({
         </thead>
         <tbody className="divide-y divide-slate-800/60">
           {modalComparisons.map((item) => (
-            <tr
-              key={item.mode}
-              className={`hover:bg-slate-800/30 transition-colors ${
-                item.isRecommended ? 'bg-emerald-950/20 font-semibold' : ''
-              }`}
-            >
-              <td className="py-3.5 px-3 flex items-center gap-2">
-                {item.isRecommended && (
-                  <>
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Recommended Option" aria-hidden="true" />
-                    <span className="sr-only">(Recommended)</span>
-                  </>
-                )}
-                <span className="text-white">{item.modeLabel}</span>
-              </td>
-              <td className="py-3.5 px-3 whitespace-nowrap">{item.durationMinutes} mins</td>
-              <td className="py-3.5 px-3 font-mono font-bold">
-                <span
-                  className={
-                    item.pm25ExposureDoseUg > 40
-                      ? 'text-red-400'
-                      : item.pm25ExposureDoseUg > 20
-                      ? 'text-amber-400'
-                      : 'text-emerald-400'
-                  }
-                >
-                  {item.pm25ExposureDoseUg} µg
-                </span>
-              </td>
-              <td className="py-3.5 px-3 whitespace-nowrap">{item.co2EmissionsKg} kg</td>
-              <td className="py-3.5 px-3">
-                <span
-                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                    item.healthRiskRating === 'severe'
-                      ? 'bg-red-950 text-red-400 border border-red-500/40'
-                      : item.healthRiskRating === 'moderate'
-                      ? 'bg-amber-950 text-amber-400 border border-amber-500/40'
-                      : item.healthRiskRating === 'low'
-                      ? 'bg-sky-950 text-sky-400 border border-sky-500/40'
-                      : 'bg-emerald-950 text-emerald-400 border border-emerald-500/40'
-                  }`}
-                >
-                  {item.healthRiskRating}
-                </span>
-              </td>
-              <td className="py-3.5 px-3 text-slate-300 max-w-xs">{item.advisory}</td>
-            </tr>
+            <ComparisonRow key={item.mode} item={item} />
           ))}
         </tbody>
       </table>

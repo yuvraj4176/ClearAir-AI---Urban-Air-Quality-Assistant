@@ -3,16 +3,29 @@
 // Dijkstra pathfinding for minimum cumulative smog exposure
 // ============================================================
 
+/**
+ * Directed weighted edge in the urban transit exposure graph.
+ */
 export interface PathEdge {
   to: string;
   distanceKm: number;
   exposureRate: number; // Pollutant intensity multiplier (1.0 = clean, 3.5 = smog hotspot)
 }
 
+/**
+ * Shortest lowest-exposure path result returned by Dijkstra routing.
+ */
 export interface DijkstraResult {
   path: string[];
   totalDistance: number;
   totalExposure: number;
+}
+
+interface DijkstraState {
+  distances: Record<string, number>;
+  kmDistances: Record<string, number>;
+  previous: Record<string, string | null>;
+  unvisited: Set<string>;
 }
 
 /**
@@ -43,18 +56,7 @@ function findClosestNode(unvisited: Set<string>, distances: Record<string, numbe
   return closest;
 }
 
-/**
- * Dijkstra lowest-exposure pathfinding algorithm.
- * Optimizes for minimum cumulative exposure = Sum(distanceKm * exposureRate).
- */
-export function dijkstraLowestExposure(
-  graph: Record<string, PathEdge[]>,
-  start: string,
-  target: string
-): DijkstraResult | null {
-  if (!graph[start] || !graph[target]) return null;
-  if (start === target) return { path: [start], totalDistance: 0, totalExposure: 0 };
-
+function initDijkstraState(graph: Record<string, PathEdge[]>, start: string): DijkstraState {
   const distances: Record<string, number> = {};
   const kmDistances: Record<string, number> = {};
   const previous: Record<string, string | null> = {};
@@ -69,32 +71,52 @@ export function dijkstraLowestExposure(
 
   distances[start] = 0;
   kmDistances[start] = 0;
+  return { distances, kmDistances, previous, unvisited };
+}
 
-  while (unvisited.size > 0) {
-    const current = findClosestNode(unvisited, distances);
-    if (current === null || distances[current] === Infinity) break;
+function relaxNeighbors(current: string, neighbors: PathEdge[] | undefined, state: DijkstraState): void {
+  if (!neighbors) return;
+  const { distances, kmDistances, previous, unvisited } = state;
+  for (const edge of neighbors) {
+    if (!unvisited.has(edge.to)) continue;
+
+    const alt = distances[current] + edge.distanceKm * edge.exposureRate;
+    if (alt < distances[edge.to]) {
+      distances[edge.to] = alt;
+      kmDistances[edge.to] = kmDistances[current] + edge.distanceKm;
+      previous[edge.to] = current;
+    }
+  }
+}
+
+/**
+ * Dijkstra lowest-exposure pathfinding algorithm.
+ * Optimizes for minimum cumulative exposure = Sum(distanceKm * exposureRate).
+ */
+export function dijkstraLowestExposure(
+  graph: Record<string, PathEdge[]>,
+  start: string,
+  target: string
+): DijkstraResult | null {
+  if (!graph[start] || !graph[target]) return null;
+  if (start === target) return { path: [start], totalDistance: 0, totalExposure: 0 };
+
+  const state = initDijkstraState(graph, start);
+
+  while (state.unvisited.size > 0) {
+    const current = findClosestNode(state.unvisited, state.distances);
+    if (!current) break;
 
     if (current === target) {
       return {
-        path: reconstructPath(previous, target),
-        totalDistance: Math.round(kmDistances[target] * 100) / 100,
-        totalExposure: Math.round(distances[target] * 100) / 100,
+        path: reconstructPath(state.previous, target),
+        totalDistance: Math.round(state.kmDistances[target] * 100) / 100,
+        totalExposure: Math.round(state.distances[target] * 100) / 100,
       };
     }
 
-    unvisited.delete(current);
-
-    const neighbors = graph[current] ?? [];
-    for (const edge of neighbors) {
-      if (!unvisited.has(edge.to)) continue;
-
-      const alt = distances[current] + edge.distanceKm * edge.exposureRate;
-      if (alt < distances[edge.to]) {
-        distances[edge.to] = alt;
-        kmDistances[edge.to] = kmDistances[current] + edge.distanceKm;
-        previous[edge.to] = current;
-      }
-    }
+    state.unvisited.delete(current);
+    relaxNeighbors(current, graph[current], state);
   }
 
   return null;

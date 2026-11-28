@@ -34,44 +34,51 @@ function setCachedEntry(key, data, maxEntries = MAX_CACHE_ENTRIES) {
 }
 
 // server/validators.ts
+var CONTROL_CHAR_PATTERN = new RegExp(
+  `[${String.fromCharCode(0)}-${String.fromCharCode(31)}]`,
+  "g"
+);
 function isFiniteNumber(v) {
   return typeof v === "number" && Number.isFinite(v);
 }
+function isRecord(v) {
+  return typeof v === "object" && v !== null;
+}
+function isNonEmptyString(v, maxLen) {
+  if (typeof v !== "string" || v.trim().length === 0) return false;
+  return maxLen === void 0 || v.length <= maxLen;
+}
+function isNumberInRange(v, min, max) {
+  return isFiniteNumber(v) && v >= min && v <= max;
+}
 function sanitizeText(text, maxLen = 2e3) {
   if (typeof text !== "string") return "";
-  const controlCharPattern = new RegExp("[" + String.fromCharCode(0) + "-" + String.fromCharCode(31) + "]", "g");
-  return text.replace(controlCharPattern, "").trim().slice(0, maxLen);
+  return text.replace(CONTROL_CHAR_PATTERN, "").trim().slice(0, maxLen);
 }
 function sanitizePromptField(text, maxLen = 100) {
   if (typeof text !== "string") return "";
   const normalized = text.replace(/[\r\n\t`"{}]+/g, " ");
   return sanitizeText(normalized, maxLen).replace(/\s+/g, " ").trim();
 }
+function hasValidZoneNumbers(obj) {
+  return isNumberInRange(obj.aqi, 0, 2e3) && isNumberInRange(obj.pm25, 0, 2e3) && isNumberInRange(obj.pm10, 0, 2e3) && isNumberInRange(obj.no2, 0, 1e3) && isNumberInRange(obj.temperatureC, -50, 60) && isNumberInRange(obj.windSpeedKmh, 0, 250);
+}
 function validateZone(z) {
-  if (typeof z !== "object" || z === null) return false;
-  const obj = z;
-  if (typeof obj.zoneId !== "string" || obj.zoneId.trim().length === 0 || obj.zoneId.length > 50) return false;
-  if (typeof obj.zoneName !== "string" || obj.zoneName.trim().length === 0 || obj.zoneName.length > 100) return false;
-  if (!isFiniteNumber(obj.aqi) || obj.aqi < 0 || obj.aqi > 2e3) return false;
-  if (!isFiniteNumber(obj.pm25) || obj.pm25 < 0 || obj.pm25 > 2e3) return false;
-  if (!isFiniteNumber(obj.pm10) || obj.pm10 < 0 || obj.pm10 > 2e3) return false;
-  if (!isFiniteNumber(obj.no2) || obj.no2 < 0 || obj.no2 > 1e3) return false;
-  if (!isFiniteNumber(obj.temperatureC) || obj.temperatureC < -50 || obj.temperatureC > 60) return false;
-  if (!isFiniteNumber(obj.windSpeedKmh) || obj.windSpeedKmh < 0 || obj.windSpeedKmh > 250) return false;
-  if (typeof obj.inversionRisk !== "boolean") return false;
-  return true;
+  if (!isRecord(z)) return false;
+  if (!isNonEmptyString(z.zoneId, 50) || !isNonEmptyString(z.zoneName, 100)) return false;
+  if (typeof z.inversionRisk !== "boolean") return false;
+  return hasValidZoneNumbers(z);
 }
 var ALLOWED_SENSITIVITIES = /* @__PURE__ */ new Set(["high", "moderate", "low"]);
+function hasValidPersonaStrings(obj) {
+  return isNonEmptyString(obj.id, 50) && isNonEmptyString(obj.name, 100) && isNonEmptyString(obj.subCategory, 50);
+}
 function validatePersona(p) {
-  if (typeof p !== "object" || p === null) return false;
-  const obj = p;
-  if (typeof obj.id !== "string" || obj.id.trim().length === 0 || obj.id.length > 50) return false;
-  if (typeof obj.name !== "string" || obj.name.trim().length === 0 || obj.name.length > 100) return false;
-  if (typeof obj.subCategory !== "string" || obj.subCategory.trim().length === 0 || obj.subCategory.length > 50) return false;
-  if (typeof obj.sensitivityLevel !== "string" || !ALLOWED_SENSITIVITIES.has(obj.sensitivityLevel)) return false;
-  if (!isFiniteNumber(obj.preferredStartHour) || obj.preferredStartHour < 0 || obj.preferredStartHour > 23) return false;
-  if (!isFiniteNumber(obj.preferredEndHour) || obj.preferredEndHour < 0 || obj.preferredEndHour > 23) return false;
-  return true;
+  if (!isRecord(p) || !hasValidPersonaStrings(p)) return false;
+  if (typeof p.sensitivityLevel !== "string" || !ALLOWED_SENSITIVITIES.has(p.sensitivityLevel)) {
+    return false;
+  }
+  return isNumberInRange(p.preferredStartHour, 0, 23) && isNumberInRange(p.preferredEndHour, 0, 23);
 }
 var ALLOWED_RECOMMENDATIONS = /* @__PURE__ */ new Set([
   "safe-outdoor",
@@ -80,25 +87,32 @@ var ALLOWED_RECOMMENDATIONS = /* @__PURE__ */ new Set([
   "mask-required"
 ]);
 var ALLOWED_INVERSIONS = /* @__PURE__ */ new Set(["low", "moderate", "high"]);
-function validateRoutinePlan(plan) {
-  if (typeof plan !== "object" || plan === null) return false;
-  const obj = plan;
-  if (typeof obj.persona !== "string" || obj.persona.trim().length === 0) return false;
-  if (!isFiniteNumber(obj.totalExposureScore) || obj.totalExposureScore < 0) return false;
-  if (!isFiniteNumber(obj.carbonOffsetKg) || obj.carbonOffsetKg < 0) return false;
-  const win = obj.optimalOutdoorWindow;
-  if (!win || !isFiniteNumber(win.startHour) || win.startHour < 0 || win.startHour > 23 || !isFiniteNumber(win.endHour) || win.endHour < 0 || win.endHour > 23 || typeof win.rationale !== "string") {
+function validateOptimalWindow(win) {
+  if (!isRecord(win)) return false;
+  return isNumberInRange(win.startHour, 0, 23) && isNumberInRange(win.endHour, 0, 23) && typeof win.rationale === "string";
+}
+function hasValidSlotEnums(slot) {
+  return typeof slot.recommendation === "string" && ALLOWED_RECOMMENDATIONS.has(slot.recommendation) && typeof slot.inversionLikelihood === "string" && ALLOWED_INVERSIONS.has(slot.inversionLikelihood);
+}
+function validateScheduleSlot(slot) {
+  if (!isRecord(slot)) return false;
+  const hasStrings = [slot.timeLabel, slot.activity, slot.healthImpactNotes].every(
+    (v) => typeof v === "string"
+  );
+  if (!hasStrings) return false;
+  if (!isFiniteNumber(slot.hour) || !isFiniteNumber(slot.predictedAQI) || slot.predictedAQI < 0) {
     return false;
   }
-  if (!Array.isArray(obj.hourlySchedule) || obj.hourlySchedule.length === 0) return false;
-  for (const slot of obj.hourlySchedule) {
-    if (typeof slot !== "object" || slot === null) return false;
-    const s = slot;
-    if (!isFiniteNumber(s.hour) || typeof s.timeLabel !== "string" || typeof s.activity !== "string" || typeof s.recommendation !== "string" || !ALLOWED_RECOMMENDATIONS.has(s.recommendation) || !isFiniteNumber(s.predictedAQI) || s.predictedAQI < 0 || typeof s.inversionLikelihood !== "string" || !ALLOWED_INVERSIONS.has(s.inversionLikelihood) || typeof s.healthImpactNotes !== "string") {
-      return false;
-    }
-  }
-  return Array.isArray(obj.generalAdvice);
+  return hasValidSlotEnums(slot);
+}
+function hasValidPlanMetrics(plan) {
+  return isNonEmptyString(plan.persona) && isFiniteNumber(plan.totalExposureScore) && plan.totalExposureScore >= 0 && isFiniteNumber(plan.carbonOffsetKg) && plan.carbonOffsetKg >= 0;
+}
+function validateRoutinePlan(plan) {
+  if (!isRecord(plan) || !hasValidPlanMetrics(plan)) return false;
+  if (!validateOptimalWindow(plan.optimalOutdoorWindow)) return false;
+  if (!Array.isArray(plan.hourlySchedule) || plan.hourlySchedule.length === 0) return false;
+  return plan.hourlySchedule.every(validateScheduleSlot) && Array.isArray(plan.generalAdvice);
 }
 
 // server/middleware.ts
@@ -115,16 +129,19 @@ var ALLOWED_ORIGINS = /* @__PURE__ */ new Set([
   "https://urban-air-quality-assist-d2a64.firebaseapp.com",
   ...process.env.ALLOWED_ORIGIN ? [process.env.ALLOWED_ORIGIN] : []
 ]);
-function isAllowedOrigin(origin) {
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  if (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`) return true;
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL && origin === `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) return true;
+function isLocalhostOrigin(origin) {
   try {
     const parsed = new URL(origin);
     return parsed.protocol === "http:" && (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
   } catch {
     return false;
   }
+}
+function isAllowedOrigin(origin) {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL].filter(Boolean).map((host) => `https://${host}`);
+  if (vercelOrigins.includes(origin)) return true;
+  return isLocalhostOrigin(origin);
 }
 var helmetMiddleware = helmet({
   contentSecurityPolicy: {
@@ -188,54 +205,89 @@ async function generateWithTimeout(prompt) {
     if (timeoutId !== void 0) clearTimeout(timeoutId);
   }
 }
+function computeSafeWindow(zone) {
+  return {
+    startHour: zone.inversionRisk ? 13 : 11,
+    endHour: zone.inversionRisk ? 16 : 17
+  };
+}
+var PHASE_AQI_MULTIPLIER = {
+  "morning-inversion": 1.15,
+  "midday-safe": 0.7,
+  evening: 1,
+  default: 1
+};
+var PHASE_INVERSION = {
+  "morning-inversion": "high",
+  "midday-safe": "low",
+  evening: "moderate",
+  default: "moderate"
+};
+function classifySlotPhase(hour, zone, safeWindow) {
+  if (hour >= 7 && hour <= 10 && zone.inversionRisk) return "morning-inversion";
+  if (hour >= safeWindow.startHour && hour <= safeWindow.endHour) return "midday-safe";
+  if (hour >= 17) return "evening";
+  return "default";
+}
+function resolveSlotGuidance(phase, aqi, isHighRisk) {
+  if (phase === "morning-inversion") {
+    return {
+      recommendation: "indoor-only",
+      activity: "High-efficiency indoor routine (HEPA active)",
+      healthNote: `Severe morning inversion: AQI ${aqi}. Alveolar lung irritation risk. Avoid door openings.`
+    };
+  }
+  if (phase === "midday-safe" && aqi < 200) {
+    return {
+      recommendation: isHighRisk ? "moderate-caution" : "safe-outdoor",
+      activity: isHighRisk ? "Gentle outdoor walk with N95" : "Safe outdoor errands / travel window",
+      healthNote: "Solar radiation has broken thermal boundary layer. Optimum daily air dispersion."
+    };
+  }
+  if (phase === "evening") {
+    return {
+      recommendation: isHighRisk ? "indoor-only" : "mask-required",
+      activity: "Evening indoor recreation & meal preparation",
+      healthNote: "Evening traffic peak and settling cold air elevate surface PM2.5."
+    };
+  }
+  return {
+    recommendation: "moderate-caution",
+    activity: "Indoor productive work / rest",
+    healthNote: "Maintain HEPA filtration and seal drafts."
+  };
+}
+function buildSingleSlot(hour, zone, isHighRisk, safeWindow) {
+  const phase = classifySlotPhase(hour, zone, safeWindow);
+  const { recommendation, activity, healthNote } = resolveSlotGuidance(phase, zone.aqi, isHighRisk);
+  return {
+    hour,
+    timeLabel: `${hour.toString().padStart(2, "0")}:00`,
+    activity,
+    recommendation,
+    predictedAQI: Math.max(30, Math.round(zone.aqi * PHASE_AQI_MULTIPLIER[phase])),
+    smogDispersionFactor: phase === "midday-safe" ? 0.85 : 0.35,
+    inversionLikelihood: PHASE_INVERSION[phase],
+    healthImpactNotes: healthNote,
+    environmentalOffsetNotes: "Shifted travel to public electric transit, avoiding 1.8 kg CO2."
+  };
+}
 function buildHourlySlots(persona, zone) {
   const isHighRisk = persona.sensitivityLevel === "high" || zone.aqi > 150;
-  const safeStart = zone.inversionRisk ? 13 : 11;
-  const safeEnd = zone.inversionRisk ? 16 : 17;
-  return [7, 8, 9, 12, 14, 17, 19, 21].map((h) => {
-    const isMorningInversion = h >= 7 && h <= 10 && zone.inversionRisk;
-    const isMiddaySafe = h >= safeStart && h <= safeEnd;
-    let recommendation = "moderate-caution";
-    let activity = "Indoor productive work / rest";
-    let healthNote = "Maintain HEPA filtration and seal drafts.";
-    if (isMorningInversion) {
-      recommendation = "indoor-only";
-      activity = "High-efficiency indoor routine (HEPA active)";
-      healthNote = `Severe morning inversion: AQI ${zone.aqi}. Alveolar lung irritation risk. Avoid door openings.`;
-    } else if (isMiddaySafe && zone.aqi < 200) {
-      recommendation = isHighRisk ? "moderate-caution" : "safe-outdoor";
-      activity = isHighRisk ? "Gentle outdoor walk with N95" : "Safe outdoor errands / travel window";
-      healthNote = "Solar radiation has broken thermal boundary layer. Optimum daily air dispersion.";
-    } else if (h >= 17) {
-      recommendation = isHighRisk ? "indoor-only" : "mask-required";
-      activity = "Evening indoor recreation & meal preparation";
-      healthNote = "Evening traffic peak and settling cold air elevate surface PM2.5.";
-    }
-    return {
-      hour: h,
-      timeLabel: `${h.toString().padStart(2, "0")}:00`,
-      activity,
-      recommendation,
-      predictedAQI: Math.max(30, Math.round(isMorningInversion ? zone.aqi * 1.15 : isMiddaySafe ? zone.aqi * 0.7 : zone.aqi)),
-      smogDispersionFactor: isMiddaySafe ? 0.85 : 0.35,
-      inversionLikelihood: isMorningInversion ? "high" : isMiddaySafe ? "low" : "moderate",
-      healthImpactNotes: healthNote,
-      environmentalOffsetNotes: "Shifted travel to public electric transit, avoiding 1.8 kg CO2."
-    };
-  });
+  const safeWindow = computeSafeWindow(zone);
+  return [7, 8, 9, 12, 14, 17, 19, 21].map((h) => buildSingleSlot(h, zone, isHighRisk, safeWindow));
 }
 function generateHeuristicRoutine(persona, zone, language) {
   const isHighRisk = persona.sensitivityLevel === "high" || zone.aqi > 150;
-  const safeStart = zone.inversionRisk ? 13 : 11;
-  const safeEnd = zone.inversionRisk ? 16 : 17;
+  const { startHour, endHour } = computeSafeWindow(zone);
   return {
     generatedAt: Date.now(),
     persona: persona.name,
     language,
     optimalOutdoorWindow: {
-      startHour: safeStart,
-      endHour: safeEnd,
-      rationale: `Thermal solar convection breaks the smog blanket between ${safeStart}:00 and ${safeEnd}:00. Ground PM2.5 drops by up to 35%.`
+      startHour,
+      endHour,
+      rationale: `Thermal solar convection breaks the smog blanket between ${startHour}:00 and ${endHour}:00. Ground PM2.5 drops by up to 35%.`
     },
     hourlySchedule: buildHourlySlots(persona, zone),
     totalExposureScore: Math.round(zone.pm25 * (isHighRisk ? 2.1 : 4.5)),
@@ -254,9 +306,11 @@ async function getAiRoutineInsights(persona, zone, cleanLang) {
   const safeSensitivity = sanitizePromptField(persona.sensitivityLevel, 20);
   const safeZoneName = sanitizePromptField(zone.zoneName, 100);
   const safeLang = sanitizePromptField(cleanLang, 10) || "en";
-  if (aiClient) {
-    try {
-      const prompt = `You are CleanAir AI, an expert pulmonary health specialist and urban atmospheric scientist.
+  if (!aiClient) {
+    return generateHeuristicRoutine(persona, zone, safeLang);
+  }
+  try {
+    const prompt = `You are CleanAir AI, an expert pulmonary health specialist and urban atmospheric scientist.
 Generate a structured JSON response for a daily smog defense routine.
 Profile: ${safeName} (${safeSubCategory}, Sensitivity: ${safeSensitivity})
 Urban Zone: ${safeZoneName}
@@ -264,15 +318,12 @@ Telemetry: AQI ${zone.aqi}, PM2.5: ${zone.pm25} ug/m3, NO2: ${zone.no2} ppb, Tem
 Language: ${safeLang}
 Return ONLY a strict valid JSON object matching this structure:
 {"generatedAt": ${Date.now()}, "persona": "${safeName}", "optimalOutdoorWindow": {"startHour": 13, "endHour": 16, "rationale": "Clear scientific explanation"}, "hourlySchedule": [{"hour": 8, "timeLabel": "08:00", "activity": "Activity", "recommendation": "indoor-only", "predictedAQI": ${zone.aqi}, "smogDispersionFactor": 0.4, "inversionLikelihood": "high", "healthImpactNotes": "Impact", "environmentalOffsetNotes": "Offset"}], "totalExposureScore": 120, "carbonOffsetKg": 4.2, "generalAdvice": ["string"]}`;
-      const rawText = await generateWithTimeout(prompt);
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (validateRoutinePlan(parsed)) return parsed;
-      }
-    } catch (err) {
-      console.error("[AI GATEWAY LOG] Routine generation fallback triggered:", err);
-    }
+    const rawText = await generateWithTimeout(prompt);
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    if (validateRoutinePlan(parsed)) return parsed;
+  } catch (err) {
+    console.error("[AI GATEWAY LOG] Routine generation fallback triggered:", err);
   }
   return generateHeuristicRoutine(persona, zone, safeLang);
 }
@@ -298,6 +349,19 @@ var __dirname = path.dirname(__filename);
 var app = express();
 var parsedPort = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
 var PORT = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535 ? parsedPort : 3001;
+function parseZoneRequest(req) {
+  const { zone, language = "en" } = req.body;
+  if (!validateZone(zone)) return null;
+  return { zone, cleanLang: sanitizeText(language, 10) || "en" };
+}
+async function withZoneCache(cachePayload, compute) {
+  const cacheKey = hashPayload(cachePayload);
+  const cached = getCachedEntry(cacheKey);
+  if (cached) return cached.data;
+  const result = await compute();
+  setCachedEntry(cacheKey, result);
+  return result;
+}
 app.use(helmetMiddleware);
 app.use(corsMiddleware);
 app.use(express.json({ limit: "15kb" }));
@@ -310,54 +374,49 @@ app.get("/api/health", (_req, res) => {
   });
 });
 app.post("/api/routine-insights", aiRateLimiter, async (req, res) => {
-  const { persona, zone, language = "en" } = req.body;
-  if (!validateZone(zone)) {
+  const parsed = parseZoneRequest(req);
+  if (!parsed) {
     return res.status(400).json({ error: "Invalid zone telemetry payload or out-of-range values." });
   }
+  const { persona } = req.body;
   if (!validatePersona(persona)) {
     return res.status(400).json({ error: "Invalid persona profile payload." });
   }
-  const cleanLang = sanitizeText(language, 10) || "en";
-  const cacheKey = hashPayload({
-    personaId: persona.id,
-    sensitivityLevel: persona.sensitivityLevel,
-    zoneId: zone.zoneId,
-    aqi: zone.aqi,
-    pm25: zone.pm25,
-    no2: zone.no2,
-    temperatureC: zone.temperatureC,
-    windSpeedKmh: zone.windSpeedKmh,
-    inversionRisk: zone.inversionRisk,
-    cleanLang
-  });
-  const cached = getCachedEntry(cacheKey);
-  if (cached) {
-    return res.status(200).json(cached.data);
-  }
-  const result = await getAiRoutineInsights(persona, zone, cleanLang);
-  setCachedEntry(cacheKey, result);
+  const { zone, cleanLang } = parsed;
+  const result = await withZoneCache(
+    {
+      personaId: persona.id,
+      sensitivityLevel: persona.sensitivityLevel,
+      zoneId: zone.zoneId,
+      aqi: zone.aqi,
+      pm25: zone.pm25,
+      no2: zone.no2,
+      temperatureC: zone.temperatureC,
+      windSpeedKmh: zone.windSpeedKmh,
+      inversionRisk: zone.inversionRisk,
+      cleanLang
+    },
+    () => getAiRoutineInsights(persona, zone, cleanLang)
+  );
   return res.status(200).json(result);
 });
 app.post("/api/emergency-advisory", aiRateLimiter, async (req, res) => {
-  const { zone, language = "en" } = req.body;
-  if (!validateZone(zone)) {
+  const parsed = parseZoneRequest(req);
+  if (!parsed) {
     return res.status(400).json({ error: "Invalid zone telemetry payload." });
   }
-  const cleanLang = sanitizeText(language, 10) || "en";
-  const cacheKey = hashPayload({
-    type: "advisory",
-    zoneId: zone.zoneId,
-    aqi: zone.aqi,
-    pm25: zone.pm25,
-    inversionRisk: zone.inversionRisk,
-    cleanLang
-  });
-  const cached = getCachedEntry(cacheKey);
-  if (cached) {
-    return res.status(200).json({ advisory: cached.data });
-  }
-  const advisory = await getEmergencyAdvisoryText(zone, cleanLang);
-  setCachedEntry(cacheKey, advisory);
+  const { zone, cleanLang } = parsed;
+  const advisory = await withZoneCache(
+    {
+      type: "advisory",
+      zoneId: zone.zoneId,
+      aqi: zone.aqi,
+      pm25: zone.pm25,
+      inversionRisk: zone.inversionRisk,
+      cleanLang
+    },
+    () => getEmergencyAdvisoryText(zone, cleanLang)
+  );
   return res.status(200).json({ advisory });
 });
 app.use("/api", (_req, res) => {

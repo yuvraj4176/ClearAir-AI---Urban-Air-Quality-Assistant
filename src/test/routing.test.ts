@@ -1,7 +1,6 @@
 // ============================================================
 // src/test/routing.test.ts
 // Tier 2: Graph Pathfinding & React Hook State Tests
-// Per TESTING_STANDARDS.md §3 (Tier 2)
 // ============================================================
 
 import { describe, it, expect } from 'vitest';
@@ -22,8 +21,8 @@ describe('dijkstraLowestExposure algorithm', () => {
     if (result) {
       expect(result.path[0]).toBe('N-HOME');
       expect(result.path[result.path.length - 1]).toBe('N-WORK');
-      expect(result.totalDistance).toBeGreaterThan(0);
-      expect(result.totalExposure).toBeGreaterThan(0);
+      expect(result.totalDistance).toBe(8);
+      expect(result.totalExposure).toBe(4.94);
       // Confirms bypass of high-smog junction
       expect(result.path).not.toContain('N-JUNCTION');
     }
@@ -50,6 +49,23 @@ describe('dijkstraLowestExposure algorithm', () => {
       C: [],
     };
     expect(dijkstraLowestExposure(disconnectedGraph, 'A', 'C')).toBeNull();
+  });
+
+  it('handles cyclic graphs without infinite loops', () => {
+    const cyclicGraph: Record<string, PathEdge[]> = {
+      A: [{ to: 'B', distanceKm: 1, exposureRate: 1 }],
+      B: [
+        { to: 'A', distanceKm: 1, exposureRate: 1 },
+        { to: 'C', distanceKm: 2, exposureRate: 1.5 },
+      ],
+      C: [{ to: 'A', distanceKm: 5, exposureRate: 2 }],
+    };
+    const result = dijkstraLowestExposure(cyclicGraph, 'A', 'C');
+    expect(result).toEqual({
+      path: ['A', 'B', 'C'],
+      totalDistance: 3,
+      totalExposure: 4,
+    });
   });
 });
 

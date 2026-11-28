@@ -19,10 +19,7 @@ const ALLOWED_ORIGINS = new Set([
   ...(process.env.ALLOWED_ORIGIN ? [process.env.ALLOWED_ORIGIN] : []),
 ]);
 
-function isAllowedOrigin(origin: string): boolean {
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  if (process.env.VERCEL_URL && origin === `https://${process.env.VERCEL_URL}`) return true;
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL && origin === `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) return true;
+function isLocalhostOrigin(origin: string): boolean {
   try {
     const parsed = new URL(origin);
     return (
@@ -34,6 +31,18 @@ function isAllowedOrigin(origin: string): boolean {
   }
 }
 
+function isAllowedOrigin(origin: string): boolean {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+    .filter(Boolean)
+    .map((host) => `https://${host}`);
+  if (vercelOrigins.includes(origin)) return true;
+  return isLocalhostOrigin(origin);
+}
+
+/**
+ * Helmet security-headers middleware configured with CleanAir AI CSP directives.
+ */
 export const helmetMiddleware = helmet({
   contentSecurityPolicy: {
     directives: {
@@ -52,6 +61,9 @@ export const helmetMiddleware = helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 });
 
+/**
+ * Dynamic CORS middleware restricting cross-origin requests to allowlisted origins.
+ */
 export const corsMiddleware = cors({
   origin: (origin, callback) => {
     if (!origin || isAllowedOrigin(origin)) {
@@ -64,6 +76,9 @@ export const corsMiddleware = cors({
   credentials: false,
 });
 
+/**
+ * Express rate limiter capping AI endpoints at 30 requests per minute per client.
+ */
 export const aiRateLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 30,
@@ -72,6 +87,9 @@ export const aiRateLimiter = rateLimit({
   message: { error: 'Too many requests, please try again in a minute.' },
 });
 
+/**
+ * Safe error-handling middleware returning 403 for CORS violations and 500 without stack leaks.
+ */
 export function safeErrorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof Error && err.message.startsWith('CORS policy violation:')) {
     res.status(403).json({ error: 'Forbidden: Cross-origin request blocked' });

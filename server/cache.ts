@@ -5,11 +5,17 @@
 
 import { createHash } from 'crypto';
 
+/**
+ * Cached AI response entry with insertion timestamp.
+ */
 export interface CacheEntry {
   data: unknown;
   cachedAt: number;
 }
 
+/**
+ * In-memory LRU map keyed by 16-char SHA-256 payload digest.
+ */
 export const insightCache = new Map<string, CacheEntry>();
 const MAX_CACHE_ENTRIES = 100;
 

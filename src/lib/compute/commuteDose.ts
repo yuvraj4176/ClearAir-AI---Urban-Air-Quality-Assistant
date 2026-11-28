@@ -45,6 +45,33 @@ const MODE_CONFIGS: Record<
   [TransitMode.GasCar]: { speed: 25, breathingRate: 0.5, protection: 0.6, co2PerKm: 0.19, label: 'Gasoline Car' },
 };
 
+const DOSE_SEVERE_UG = 60;
+const DOSE_MODERATE_UG = 30;
+const DOSE_LOW_UG = 10;
+const MAX_WALKING_KM = 3;
+const AQI_SCALE_MAX = 500;
+const PM25_SCALE_MAX = 250;
+const MIN_PM25_UG_M3 = 5;
+
+const MODE_RECOMMENDATIONS: Partial<Record<TransitMode, (aqi: number, distanceKm: number) => boolean>> = {
+  [TransitMode.Metro]: (aqi) => aqi > 100,
+  [TransitMode.Cycling]: (aqi) => aqi <= 50,
+  [TransitMode.Walking]: (aqi, distanceKm) => aqi <= 50 && distanceKm <= MAX_WALKING_KM,
+  [TransitMode.ElectricBus]: (aqi) => aqi > 50 && aqi <= 150,
+};
+
+function getHealthRiskRating(dose: number): TransitRouteComparison['healthRiskRating'] {
+  if (dose > DOSE_SEVERE_UG) return 'severe';
+  if (dose > DOSE_MODERATE_UG) return 'moderate';
+  if (dose > DOSE_LOW_UG) return 'low';
+  return 'minimal';
+}
+
+function isModeRecommended(mode: TransitMode, ambientAQI: number, distanceKm: number): boolean {
+  const predicate = MODE_RECOMMENDATIONS[mode];
+  return predicate ? predicate(ambientAQI, distanceKm) : false;
+}
+
 function getAdvisory(mode: TransitMode, ambientAQI: number): string {
   if (ambientAQI > 200 && (mode === TransitMode.Cycling || mode === TransitMode.Walking)) {
     return 'HAZARD: Vigorous outdoor exertion in severe smog causes deep alveolar deposition. Switch to Metro.';
@@ -72,23 +99,12 @@ export function calculateCommuteMetrics(
   if (distanceKm <= 0) throw new RangeError(`Distance must be > 0. Received: ${distanceKm}`);
   if (ambientAQI < 0) throw new RangeError(`AQI cannot be negative. Received: ${ambientAQI}`);
 
-  const pm25UgM3 = Math.max(5, (ambientAQI / 500) * 250);
+  const pm25UgM3 = Math.max(MIN_PM25_UG_M3, (ambientAQI / AQI_SCALE_MAX) * PM25_SCALE_MAX);
   const config = MODE_CONFIGS[mode];
   const durationHours = distanceKm / config.speed;
   const durationMinutes = Math.max(1, Math.round(durationHours * 60));
   const dose = calculateExposureDose(pm25UgM3, durationHours, config.breathingRate, config.protection);
   const co2 = Math.round(distanceKm * config.co2PerKm * 100) / 100;
-
-  let healthRiskRating: 'minimal' | 'low' | 'moderate' | 'severe' = 'minimal';
-  if (dose > 60) healthRiskRating = 'severe';
-  else if (dose > 30) healthRiskRating = 'moderate';
-  else if (dose > 10) healthRiskRating = 'low';
-
-  const isRecommended =
-    (mode === TransitMode.Metro && ambientAQI > 100) ||
-    (mode === TransitMode.Cycling && ambientAQI <= 50) ||
-    (mode === TransitMode.Walking && ambientAQI <= 50 && distanceKm <= 3) ||
-    (mode === TransitMode.ElectricBus && ambientAQI > 50 && ambientAQI <= 150);
 
   return {
     mode,
@@ -97,8 +113,8 @@ export function calculateCommuteMetrics(
     distanceKm,
     pm25ExposureDoseUg: dose,
     co2EmissionsKg: co2,
-    healthRiskRating,
-    isRecommended,
+    healthRiskRating: getHealthRiskRating(dose),
+    isRecommended: isModeRecommended(mode, ambientAQI, distanceKm),
     advisory: getAdvisory(mode, ambientAQI),
   };
 }

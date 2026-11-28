@@ -13,15 +13,20 @@ export function assertFiniteNumber(val: number, paramName: string): void {
 }
 
 /**
+ * Breakpoint range parameters for piecewise linear AQI interpolation.
+ */
+export interface InterpolationRange {
+  bpLo: number;
+  bpHi: number;
+  iLo: number;
+  iHi: number;
+}
+
+/**
  * Piecewise linear interpolation for pollutant sub-index.
  * Formula: I = ((I_hi - I_lo) / (BP_hi - BP_lo)) * (Cp - BP_lo) + I_lo
  */
-export function linearInterpolation(
-  cp: number,
-  bpLo: number,
-  bpHi: number,
-  iLo: number,
-  iHi: number
-): number {
+export function linearInterpolation(cp: number, range: InterpolationRange): number {
+  const { bpLo, bpHi, iLo, iHi } = range;
   return Math.round(((iHi - iLo) / (bpHi - bpLo)) * (cp - bpLo) + iLo);
 }

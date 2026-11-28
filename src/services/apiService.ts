@@ -1,7 +1,6 @@
 // ============================================================
 // src/services/apiService.ts
 // Frontend API client communicating with backend Express routes
-// Per ARCHITECTURE_PATTERNS.md §1 & SECURITY_STANDARDS.md §1
 // ============================================================
 
 import type {
@@ -11,14 +10,34 @@ import type {
   Language,
 } from '@/types';
 
+/**
+ * Request payload sent to the AI daily routine optimization endpoint.
+ */
 export interface RoutineRequestPayload {
   persona: PersonaProfile;
   zone: UrbanZone;
   language: Language;
 }
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || '';
+const rawApiBase: unknown = import.meta.env.VITE_API_BASE_URL;
+const API_BASE = typeof rawApiBase === 'string' ? rawApiBase : '';
 const REQUEST_TIMEOUT_MS = 10000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isDailyRoutinePlan(value: unknown): value is DailyRoutinePlan {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.persona === 'string' &&
+    isRecord(value.optimalOutdoorWindow) &&
+    typeof value.optimalOutdoorWindow.startHour === 'number' &&
+    typeof value.optimalOutdoorWindow.endHour === 'number' &&
+    Array.isArray(value.hourlySchedule) &&
+    Array.isArray(value.generalAdvice)
+  );
+}
 
 async function fetchWithTimeout(input: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
@@ -30,27 +49,25 @@ async function fetchWithTimeout(input: string, init?: RequestInit, timeoutMs = R
   }
 }
 
-async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
-  try {
-    const body = (await res.json()) as { error?: unknown };
-    if (typeof body?.error === 'string' && body.error.trim().length > 0) {
-      return body.error;
-    }
-  } catch {
-    // Non-JSON error body
-  }
-  return fallback;
+function extractErrorString(body: unknown): string | null {
+  if (!isRecord(body) || typeof body.error !== 'string') return null;
+  return body.error.trim().length > 0 ? body.error : null;
 }
 
-export const apiService = {
-  async fetchHealth(): Promise<{ status: string; uptime: number }> {
-    const res = await fetchWithTimeout(`${API_BASE}/api/health`);
-    if (!res.ok) {
-      throw new Error(`Health check failed with status ${res.status}`);
-    }
-    return (await res.json()) as { status: string; uptime: number };
-  },
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const body: unknown = await res.json();
+    return extractErrorString(body) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
 
+/**
+ * Frontend HTTP client for CleanAir AI backend routes.
+ */
+export const apiService = {
+  /** Requests an AI-generated daily smog mitigation routine for a persona and zone. */
   async generateDailyRoutine(payload: RoutineRequestPayload): Promise<DailyRoutinePlan> {
     const res = await fetchWithTimeout(`${API_BASE}/api/routine-insights`, {
       method: 'POST',
@@ -63,9 +80,14 @@ export const apiService = {
       throw new Error(msg);
     }
 
-    return (await res.json()) as DailyRoutinePlan;
+    const data: unknown = await res.json();
+    if (!isDailyRoutinePlan(data)) {
+      throw new Error('Malformed daily routine payload received from server');
+    }
+    return data;
   },
 
+  /** Requests an AI-generated emergency smog advisory for the specified zone and language. */
   async generateEmergencyAdvisory(zone: UrbanZone, language: Language): Promise<string> {
     const res = await fetchWithTimeout(`${API_BASE}/api/emergency-advisory`, {
       method: 'POST',
@@ -78,8 +100,8 @@ export const apiService = {
       throw new Error(msg);
     }
 
-    const data = (await res.json()) as { advisory?: unknown };
-    if (typeof data.advisory !== 'string') {
+    const data: unknown = await res.json();
+    if (!isRecord(data) || typeof data.advisory !== 'string') {
       throw new Error('Malformed advisory payload received from server');
     }
     return data.advisory;

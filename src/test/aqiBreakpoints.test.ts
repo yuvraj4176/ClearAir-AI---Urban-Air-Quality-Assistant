@@ -87,6 +87,12 @@ describe('getAQIColor', () => {
   it('returns high-contrast rose-400 for AQI > 300', () => {
     expect(getAQIColor(400)).toBe('#fb7185');
   });
+
+  it('throws RangeError on negative or non-finite AQI', () => {
+    expect(() => getAQIColor(-1)).toThrow(RangeError);
+    expect(() => getAQIColor(NaN)).toThrow(RangeError);
+    expect(() => getAQIColor(Infinity)).toThrow(RangeError);
+  });
 });
 
 describe('calculatePM25SubIndex', () => {

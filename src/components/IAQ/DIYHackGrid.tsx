@@ -1,12 +1,13 @@
-// ============================================================
-// src/components/IAQ/DIYHackGrid.tsx
-// Low-Cost & DIY Indoor Air Purification Hack Cards
-// ============================================================
-
 import { memo } from 'react';
 import { DIY_HACKS } from '@/lib/constants';
+import { getStatusPillClass } from '@/components/shared/statusStyles';
 
+/**
+ * Displays low-cost, peer-reviewed DIY indoor air purification hack cards.
+ */
 export const DIYHackGrid = memo(function DIYHackGrid() {
+  const costBadgeClass = getStatusPillClass('good');
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -27,7 +28,7 @@ export const DIYHackGrid = memo(function DIYHackGrid() {
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-bold text-white text-sm">{hack.title}</h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-500/40">
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${costBadgeClass}`}>
                   {hack.costRating}
                 </span>
               </div>
@@ -37,11 +38,8 @@ export const DIYHackGrid = memo(function DIYHackGrid() {
               <div className="text-xs text-slate-300 mt-2">
                 <strong>Materials:</strong> {hack.materials}
               </div>
-              <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                {hack.instructions}
-              </p>
+              <p className="text-xs text-slate-400 mt-2 leading-relaxed">{hack.instructions}</p>
             </div>
-
             <div className="pt-3 border-t border-slate-800 text-[11px] text-sky-400 font-medium">
               🎯 {hack.efficiencyBonus}
             </div>

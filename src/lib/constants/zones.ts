@@ -11,6 +11,7 @@ import {
 } from '@/types';
 import type { PathEdge } from '@/lib/aqiCompute';
 
+/** Baseline urban air quality monitoring zones. */
 export const DEFAULT_ZONES: UrbanZone[] = [
   {
     zoneId: 'Z-CENTRAL',
@@ -114,6 +115,7 @@ export const DEFAULT_ZONES: UrbanZone[] = [
   },
 ];
 
+/** Urban transit network waypoints for low-exposure routing. */
 export const TRANSIT_NODES: TransitNode[] = [
   { id: 'N-HOME', name: 'Residential Heights (Origin)', zoneId: 'Z-RESIDENTIAL', isMetro: false, isCleanCorridor: true },
   { id: 'N-PARK', name: 'Riverside Park Green-Link', zoneId: 'Z-RIVERSIDE', isMetro: false, isCleanCorridor: true },
@@ -123,6 +125,7 @@ export const TRANSIT_NODES: TransitNode[] = [
   { id: 'N-WORK', name: 'City Financial Tower (Destination)', zoneId: 'Z-CENTRAL', isMetro: false, isCleanCorridor: false },
 ];
 
+/** Directed weighted adjacency graph for lowest-exposure transit pathfinding. */
 export const TRANSIT_GRAPH: Record<string, PathEdge[]> = {
   'N-HOME': [
     { to: 'N-PARK', distanceKm: 2.5, exposureRate: 0.8 },

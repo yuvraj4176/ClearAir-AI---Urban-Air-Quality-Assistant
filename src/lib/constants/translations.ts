@@ -3,6 +3,7 @@
 // Multilingual localized strings (EN, HI, AR, ES)
 // ============================================================
 
+/** Localized UI string catalog for English, Hindi, Arabic, and Spanish. */
 export const TRANSLATIONS: Record<string, Record<string, string>> = {
   en: {
     appTitle: 'CleanAir AI',

@@ -5,6 +5,7 @@
 
 import type { IAQRoomConfig } from '@/types';
 
+/** Default indoor room configurations for CADR sizing calculations. */
 export const DEFAULT_ROOMS: IAQRoomConfig[] = [
   {
     roomId: 'room-nursery',
@@ -56,6 +57,7 @@ export const DEFAULT_ROOMS: IAQRoomConfig[] = [
   },
 ];
 
+/** Low-cost DIY indoor air purification and ventilation interventions. */
 export const DIY_HACKS = [
   {
     id: 'hack-corsi-box',

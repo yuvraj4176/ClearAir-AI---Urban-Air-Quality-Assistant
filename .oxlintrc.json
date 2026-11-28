@@ -1,7 +1,22 @@
 {
   "plugins": ["react", "typescript", "oxc"],
+  "ignorePatterns": ["api/index.js", "dist/**", "coverage/**"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "complexity": ["warn", 8],
+    "max-depth": ["warn", 3],
+    "max-params": ["warn", 4],
+    "max-lines": ["warn", 300],
+    "max-lines-per-function": ["warn", 50]
+  },
+  "overrides": [
+    {
+      "files": ["src/test/**"],
+      "rules": {
+        "max-lines": "off",
+        "max-lines-per-function": "off"
+      }
+    }
+  ]
 }

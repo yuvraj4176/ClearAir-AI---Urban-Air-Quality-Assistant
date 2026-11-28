@@ -5,6 +5,7 @@
 
 import type { CommunityPledge, CommunityAlert } from '@/types';
 
+/** Default neighborhood air quality pledges seeded on first load. */
 export const DEFAULT_PLEDGES: CommunityPledge[] = [
   {
     id: 'pledge-carpool',
@@ -48,6 +49,7 @@ export const DEFAULT_PLEDGES: CommunityPledge[] = [
   },
 ];
 
+/** Baseline municipal smog emergency and warning alerts. */
 export const DEFAULT_ALERTS: CommunityAlert[] = [
   {
     id: 'alert-1',

@@ -5,6 +5,9 @@
 
 import { assertFiniteNumber } from './asserts';
 
+/**
+ * Atmospheric temperature inversion assessment result.
+ */
 export interface InversionRiskResult {
   isInversion: boolean;
   severity: 'none' | 'moderate' | 'severe';
@@ -68,7 +71,7 @@ export function calculateCommunityOffset(pledgeCounts: Record<string, number>): 
   let totalPm25Grams = 0;
 
   for (const [key, count] of Object.entries(pledgeCounts)) {
-    if (typeof count === 'number' && count > 0 && OFFSET_WEIGHTS[key]) {
+    if (typeof count === 'number' && Number.isFinite(count) && count > 0 && OFFSET_WEIGHTS[key]) {
       totalCo2Kg += count * OFFSET_WEIGHTS[key].co2Kg;
       totalPm25Grams += count * OFFSET_WEIGHTS[key].pm25Grams;
     }

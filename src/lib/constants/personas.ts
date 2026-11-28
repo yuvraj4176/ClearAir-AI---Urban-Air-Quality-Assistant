@@ -5,6 +5,7 @@
 
 import type { PersonaProfile } from '@/types';
 
+/** Vulnerability persona profiles for daily smog mitigation scheduling. */
 export const DEFAULT_PERSONAS: PersonaProfile[] = [
   {
     id: 'persona-asthma',
